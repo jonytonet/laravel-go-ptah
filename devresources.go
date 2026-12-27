@@ -13,9 +13,6 @@ import (
 //go:embed resources
 var resourceFiles embed.FS
 
-//go:embed stubs
-var stubFiles embed.FS
-
 // resource is a file of the package, with \n line ends.
 func resource(name string) string {
 	data, err := resourceFiles.ReadFile("resources/" + name)
