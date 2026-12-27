@@ -65,10 +65,18 @@ func (p *Ptah) chooseCompany(r *web.Request) (int64, error) {
 			return active, err
 		}
 	}
-	chosen := pool[max(slices.IndexFunc(pool, func(c Record) bool { return c["is_default"] == true }), 0)]
-	id, _ := intOf(chosen["id"])
+	id := defaultCompany(pool)
 	r.Session().Put(p.cfg.CompanySessionKey, id)
 	return id, nil
+}
+
+// defaultCompany is the default of a list, or its first; zero when it is empty.
+func defaultCompany(pool []Record) int64 {
+	if len(pool) == 0 {
+		return 0
+	}
+	id, _ := intOf(pool[max(slices.IndexFunc(pool, func(c Record) bool { return c["is_default"] == true }), 0)]["id"])
+	return id
 }
 
 func hasID(rows []Record, id int64) bool {
@@ -82,18 +90,22 @@ func activeCompanies(ctx context.Context) ([]Record, error) {
 // switchable are the companies the person of a request may use: with the
 // permissions, only those of their roles.
 func (p *Ptah) switchable(r *web.Request) ([]Record, error) {
-	all, err := activeCompanies(r)
+	user, known := userKey(auth.ID(r))
+	return p.companiesOf(r, user, known)
+}
+
+func (p *Ptah) companiesOf(ctx context.Context, user int64, known bool) ([]Record, error) {
+	all, err := activeCompanies(ctx)
 	if err != nil || !p.cfg.Permissions {
 		return all, err
 	}
-	user, known := userKey(auth.ID(r))
 	if !known {
 		return nil, nil
 	}
-	if master, err := p.userIsMaster(r, user); master || err != nil {
+	if master, err := p.userIsMaster(ctx, user); master || err != nil {
 		return all, err
 	}
-	bindings, err := selectRecords(r, frag("select distinct company_id from ptah_user_roles where user_id = ? and is_active and deleted_at is null", user))
+	bindings, err := selectRecords(ctx, frag("select distinct company_id from ptah_user_roles where user_id = ? and is_active and deleted_at is null", user))
 	if err != nil || slices.ContainsFunc(bindings, func(b Record) bool { return b["company_id"] == nil }) {
 		return all, err
 	}
