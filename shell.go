@@ -168,7 +168,7 @@ func (p *Ptah) barePage(component string, props object) *web.Response {
 	return inertia.Render(component, out)
 }
 
-// sentAsIs is a prop in the JSON of the API: a float keeps its .0.
+// sentAsIs is a prop in the JSON of the API, which has types of its own.
 type sentAsIs struct{ value any }
 
 func (s sentAsIs) MarshalJSON() ([]byte, error) { return encodeJSON(s.value), nil }

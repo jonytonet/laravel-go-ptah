@@ -275,7 +275,9 @@ func (p *Ptah) settingsFor(r *web.Request) (*settingsScreen, *web.Response) {
 	}
 	scope := phpString(asked)
 	if !slices.Contains([]string{"", fromCompany, fromGlobal}, scope) {
-		return nil, unprocessable(outcome([]any{}, ordered{[]string{"scope"}, object{"scope": p.t("settings_scope_invalid")}}, nil, true))
+		wrong := &problems{}
+		wrong.add("scope", p.t("settings_scope_invalid"))
+		return nil, wrong.respond()
 	}
 	company, err := p.settingsCompany(r)
 	if err != nil {
