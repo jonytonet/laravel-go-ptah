@@ -1,10 +1,6 @@
 package ptah
 
-import (
-	"net/http"
-
-	"go.laravel.com/web"
-)
+import "go.laravel.com/web"
 
 // Action is what a person does in a screen.
 type Action string
@@ -53,7 +49,7 @@ func (p *Ptah) canAbility(r *web.Request, s *Screen, ability string) (bool, erro
 func (p *Ptah) authorize(r *web.Request, s *Screen, action Action) error {
 	allowed, err := p.can(r, s, action)
 	if err == nil && !allowed {
-		err = web.Errorf(http.StatusForbidden, "%s", p.t("crud_permission_denied"))
+		err = p.forbidden()
 	}
 	return err
 }

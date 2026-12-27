@@ -81,26 +81,45 @@ type join struct {
 	selected [][2]string
 }
 
-// open prepares the screen in the path: 404 without it, 403 when the person
-// may not read it. restore keeps the search, filters, and page saved last.
-func (p *Ptah) open(r *web.Request, restore bool) (*engine, error) {
+// prepare finds the screen in the path and asks the gate: 404 without it, 403
+// when the person may not run the action. intent is the switch of the config
+// that also has to be on, such as create; empty for none.
+func (p *Ptah) prepare(r *web.Request, action Action, intent string) (*engine, error) {
 	s := p.screens.find(r.PathValue("screen"))
 	if s == nil {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+		return nil, notFound()
 	}
 	cfg, err := loadConfig(r, p.screens, s)
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
 	if cfg == nil {
-		return nil, web.Errorf(http.StatusNotFound, "Not Found")
+		return nil, notFound()
 	}
-	if err := p.authorize(r, s, Read); err != nil {
+	if err := p.authorize(r, s, action); err != nil {
 		return nil, err
 	}
-	e := &engine{
+	if intent != "" && !cfg.allows(intent) {
+		return nil, p.forbidden()
+	}
+	return &engine{
 		app: p, screen: s, cfg: cfg, user: auth.ID(r), preferencesKey: preferencesKey(s.table), abilities: map[string]bool{},
 		scope: scope{table: s.table, catalog: newCatalog(s.table, cfg.columns), relations: cfg.raw["relations"]},
+	}, nil
+}
+
+func notFound() error { return web.Errorf(http.StatusNotFound, "Not Found") }
+
+func (p *Ptah) forbidden() error {
+	return web.Errorf(http.StatusForbidden, "%s", p.t("crud_permission_denied"))
+}
+
+// open prepares the listing. restore keeps the search, the filters, and the
+// page saved last.
+func (p *Ptah) open(r *web.Request, restore bool) (*engine, error) {
+	e, err := p.prepare(r, Read, "")
+	if err != nil {
+		return nil, err
 	}
 	if err := e.readAbilities(r); err != nil {
 		return nil, err

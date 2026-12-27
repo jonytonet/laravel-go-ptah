@@ -193,6 +193,37 @@ func fixedFilters(raw any) []filter {
 	return out
 }
 
+// lookupScope is what a dropdown may offer: the rows of the active company, or
+// of none, that match colsSDFilters.
+func (e *engine) lookupScope(ctx context.Context, table string, c *column) ([]fragment, error) {
+	cat := e.scope.catalog
+	inTable := func(column string) string { return quote(table + "." + column) }
+	var where []fragment
+	if e.company != 0 {
+		company := firstFilled(textAt(e.cfg.raw, "companyField"), "company_id")
+		if ok, err := cat.has(ctx, table, company); err != nil {
+			return nil, err
+		} else if ok && isPlain(company) {
+			where = append(where, frag(inTable(company)+" = ? or "+inTable(company)+" is null", e.company))
+		}
+	}
+	for _, f := range fixedFilters(c.raw["colsSDFilters"]) {
+		kind, err := cat.columnType(ctx, table, f.column)
+		if err != nil {
+			return nil, err
+		}
+		if kind == "" {
+			continue
+		}
+		condition := textCondition(inTable(f.column), kind, f.op, f.value)
+		if condition.empty() {
+			condition = never
+		}
+		where = append(where, condition)
+	}
+	return where, nil
+}
+
 // lookup lists the options of a searchdropdown. given are the values of the
 // form, or of the filter panel, for a field that depends on another.
 func (e *engine) lookup(ctx context.Context, field, typed string, given map[string]any) ([]any, error) {
@@ -258,14 +289,8 @@ func (e *engine) lookup(ctx context.Context, field, typed string, given map[stri
 
 	q := query{from: quote(table)}
 	inTable := func(column string) string { return quote(table + "." + column) }
-	if e.company != 0 {
-		// Only rows of the active company, or of none.
-		company := firstFilled(textAt(e.cfg.raw, "companyField"), "company_id")
-		if ok, err := cat.has(ctx, table, company); err != nil {
-			return nil, err
-		} else if ok && isPlain(company) {
-			q.where = append(q.where, frag(inTable(company)+" = ? or "+inTable(company)+" is null", e.company))
-		}
+	if q.where, err = e.lookupScope(ctx, table, c); err != nil {
+		return nil, err
 	}
 	if parent := c.text("colsSDDependsOn"); parent != "" {
 		value := given[parent]
@@ -279,20 +304,6 @@ func (e *engine) lookup(ctx context.Context, field, typed string, given map[stri
 		} else {
 			q.where = append(q.where, compareText(inTable(column), kind, "=", scalarText(value)))
 		}
-	}
-	for _, f := range fixedFilters(c.raw["colsSDFilters"]) {
-		kind, err := cat.columnType(ctx, table, f.column)
-		if err != nil {
-			return nil, err
-		}
-		if kind == "" {
-			continue
-		}
-		condition := textCondition(inTable(f.column), kind, f.op, f.value)
-		if condition.empty() {
-			condition = never
-		}
-		q.where = append(q.where, condition)
 	}
 	if typed != "" {
 		places := []fragment{label.contains(table, typed)}

@@ -45,7 +45,8 @@ insert into orders (id, customer_id, status, total, cents, paid, due, ordered_at
 	(3, 1, 'paid', 99.90, 9990, true, '2026-12-05', '2026-12-05 08:30+00', null, 'z', null, null),
 	(4, 3, 'late', 1500, 150000, false, null, null, null, null, 'a_b', null),
 	(5, 2, 'open', 7, 700, false, '2026-12-05', '2026-12-05 09:00+00', null, null, 'gone', '2026-12-06 00:00+00');
-insert into order_items (order_id, qty) values (1, 2), (1, 3), (2, 1);`
+insert into order_items (order_id, qty) values (1, 2), (1, 3), (2, 1);
+select setval('orders_id_seq', greatest((select last_value from orders_id_seq), 1000));`
 
 const ordersConfig = `{
 	"displayName": "Orders", "displayNameSingular": "Order", "configLinkLinha": "/orders/%id%",

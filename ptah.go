@@ -151,7 +151,19 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Get("/filters/url", p.filtersURL)
 		route.Post("/filters/by-cell", p.filterByCell)
 		route.Put("/filters/labels", p.filterLabels)
+		route.Post("/form/change", p.changeField)
+		route.Get("/form/triggers", p.formTriggers)
+		route.Get("/create", p.newRecord)
 		route.Get("/", p.index)
+		route.Post("/", p.createRecord)
+		route.Get("/{id}", p.showRecord)
+		route.Put("/{id}", p.updateRecord)
+		// A form with files only arrives by POST.
+		route.Post("/{id}", p.updateRecord)
+		route.Delete("/{id}", p.deleteRecord)
+		// One pattern for every verb: {id}/restore would be ambiguous with
+		// lookup/{field}, which this one is not.
+		route.Post("/{id}/{verb}", p.recordVerb)
 	})
 }
 

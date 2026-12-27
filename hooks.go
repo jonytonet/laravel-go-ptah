@@ -25,8 +25,7 @@ type Hooks struct {
 	DeletionBlocked func(h *HookContext, record Record) (reason string, err error)
 }
 
-// HookContext is the request that writes. It is a context.Context, so queries
-// join the transaction of the write.
+// HookContext is the request that writes. It is a context.Context.
 type HookContext struct {
 	*web.Request
 	Screen, Table string
