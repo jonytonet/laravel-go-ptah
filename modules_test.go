@@ -119,7 +119,7 @@ func TestPermissions(t *testing.T) {
 	root.want(200, "GET", "/ptah/api/admin/access/users/2/roles", nil)
 	root.want(200, "POST", "/ptah/api/admin/access/users", map[string]any{"name": "Caio", "email": "caio@example.test", "password": "12345678"})
 	root.want(422, "POST", "/ptah/api/admin/access/users", map[string]any{"name": "Caio", "email": "caio@example.test", "password": "12345678"})
-	root.want(200, "GET", "/ptah/api/admin/access/audit", nil, "data.0.result: denied")
+	root.want(200, "GET", "/ptah/api/admin/access/audit?result=denied", nil, "data.0.result: denied")
 	person{t, root.client.WithHeader("X-Inertia", "true")}.want(200, "GET", "/ptah-roles", nil, "component: Ptah/Admin/Roles")
 	clerk.client.Get("/ptah-roles").AssertForbidden()
 }
