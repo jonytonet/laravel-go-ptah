@@ -60,10 +60,19 @@ type Config struct {
 	// ExportMaxRows limits a queued export; zero for no limit.
 	// PTAH_EXPORT_ASYNC_MAX_ROWS sets it.
 	ExportMaxRows int64
-	// ConfigEditor opens the visual editor of the configs to every logged-in
-	// person, when the permissions module is off. PTAH_CONFIG_EDITOR sets it.
-	ConfigEditor bool
+	ModulesConfig
+
+	Brand         BrandConfig
+	Menus         MenuConfig
+	Notifications NotificationsConfig
+	AI            AIConfig
+	// SettingsPerCompany lets each company have its own settings.
+	// PTAH_SETTINGS_PER_COMPANY sets it.
+	SettingsPerCompany bool
 }
+
+// Version is the version of the package.
+const Version = "0.1.0"
 
 // Ptah is the package. Configure it with its methods, then list it in
 // laravel.Options.Packages.
@@ -79,6 +88,11 @@ type Ptah struct {
 	visibility  map[string]ActionVisibility
 	lookups     map[string]LookupSource
 	bulk        map[string]BulkHandler
+	menu        []MenuItem
+	widgets     map[string][]Widget
+	settings    []SettingDef
+	auth        AuthConfig
+	accounts    accounts
 	warned      sync.Map
 }
 
@@ -88,6 +102,7 @@ func New(configure ...func(cfg *Config)) *Ptah {
 	return &Ptah{
 		configure: configure, masks: map[string]Mask{}, cellMethods: map[string]CellMethod{},
 		visibility: map[string]ActionVisibility{}, lookups: map[string]LookupSource{}, bulk: map[string]BulkHandler{},
+		widgets: map[string][]Widget{}, auth: AuthConfig{Home: "/dashboard", PhotoDisk: "public"},
 	}
 }
 
@@ -130,6 +145,18 @@ func (p *Ptah) BulkHandler(name string, handler BulkHandler) *Ptah {
 	return p
 }
 
+// Menu declares the menu of the application, for when it is not in the database.
+func (p *Ptah) Menu(items ...MenuItem) *Ptah { p.menu = append(p.menu, items...); return p }
+
+// Widgets adds widgets to the dashboard.
+func (p *Ptah) Widgets(list ...Widget) *Ptah { return p.WidgetGroup(defaultDashboard, list...) }
+
+// WidgetGroup adds widgets to another dashboard, which a page asks for by name.
+func (p *Ptah) WidgetGroup(name string, list ...Widget) *Ptah {
+	p.widgets[name] = append(p.widgets[name], list...)
+	return p
+}
+
 // Register installs the package in an application.
 func (p *Ptah) Register(app *laravel.Registrar) error {
 	env := app.Env()
@@ -146,8 +173,10 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		ExportDisk:      env.String("PTAH_EXPORT_DISK", "local"),
 		ExportPath:      env.String("PTAH_EXPORT_PATH", "ptah-exports"),
 		ExportTTL:       time.Duration(max(env.Int("PTAH_EXPORT_TTL_HOURS", 48), 0)) * time.Hour,
-		ConfigEditor:    env.Bool("PTAH_CONFIG_EDITOR", false),
+		ModulesConfig:   modulesFrom(env),
 		ExportMaxRows:   int64(max(env.Int("PTAH_EXPORT_ASYNC_MAX_ROWS", 0), 0)),
+		Brand:           brandFrom(env), Menus: menuFrom(env), Notifications: notificationsFrom(env), AI: aiFrom(env),
+		SettingsPerCompany: env.Bool("PTAH_SETTINGS_PER_COMPANY", true),
 	}
 	for _, change := range p.configure {
 		change(&p.cfg)
@@ -163,13 +192,23 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 	}
 
 	app.Services(p)
-	app.Migrations(migrations...)
+	app.Migrations(p.moduleMigrations()...)
 	app.Channels(p.channels)
-	app.Jobs(generateExport{})
+	app.Jobs(generateExport{}, sendNotification{})
+	app.ViewFuncs(p.viewFuncs)
+	app.Middleware(func(m *laravel.Middleware) {
+		m.Web.Append(web.MiddlewareFunc(trackRequest), web.MiddlewareFunc(shareDocument))
+	})
 	app.Commands(&pruneExports{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) { s.Command("ptah:export-prune").Hourly() })
 	app.Web(func(route *routing.Router, _ *config.Config) {
-		route.Middleware(auth.Authenticate{}).Group(p.routes)
+		if p.accounts != nil {
+			p.guestRoutes(route)
+		}
+		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+			p.routes(route)
+			p.moduleRoutes(route)
+		})
 	})
 	return nil
 }

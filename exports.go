@@ -130,7 +130,7 @@ func (p *Ptah) generate(ctx context.Context, id int64) error {
 	if payload["format"] == "pdf" {
 		format = "pdf"
 	}
-	e, err := p.openForOwner(ctx, key, textAt(payload, "userId"))
+	e, err := p.openForOwner(ctx, key, textAt(payload, "userId"), intValue(row["company_id"]))
 	if err != nil {
 		return err
 	}

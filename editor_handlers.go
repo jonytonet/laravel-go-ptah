@@ -179,9 +179,6 @@ func (p *Ptah) checkEditorAction(body map[string]any, argument string) *problems
 	return out
 }
 
-// canManageConfig reports who may open the editor.
-func (p *Ptah) canManageConfig(*web.Request) (bool, error) { return p.cfg.ConfigEditor, nil }
-
 // openEditor asks the gate of the screen, and then the one of the editor.
 func (p *Ptah) openEditor(r *web.Request) (*Screen, *editor, error) {
 	s, err := p.screenFor(r, r.PathValue("screen"))
@@ -247,16 +244,44 @@ func (p *Ptah) showConfig(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	base := ed.entity[strings.LastIndexAny(ed.entity, `\/`)+1:]
+	company, err := p.currentCompany(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	keys, err := p.permissionKeys(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	return respond(object{
 		"can": true, "screen": s.key, "model": s.table, "route": s.route(), "document": ed.document(), "choices": editorChoices, "hints": ed.hints(),
 		"options": object{
-			"permissionsModule": false, "permissionKeys": []any{}, "notificationsEnabled": false,
+			"permissionsModule": p.cfg.Permissions, "permissionKeys": keys, "notificationsEnabled": p.cfg.Notifications.Enabled,
 			"broadcast": object{
 				"base": base, "defaultChannel": "page-" + strings.ReplaceAll(snake(base), "_", "-") + "-observer", "defaultEvent": ".page" + base + "Observer",
-				"companyId": int64(1), "prefixes": broadcastPrefixes,
+				"companyId": max(company, 1), "prefixes": broadcastPrefixes,
 			},
 		},
 	})
+}
+
+// permissionKeys are the objects a config may name; one that two pages have
+// needs its page.
+func (p *Ptah) permissionKeys(ctx context.Context) ([]any, error) {
+	out := []any{}
+	if !p.cfg.Permissions {
+		return out, nil
+	}
+	rows, err := selectRecords(ctx, frag(`select o.obj_key, o.obj_label, p.slug, count(*) over (partition by o.obj_key) as pages
+		from ptah_page_objects o join ptah_pages p on p.id = o.page_id where o.is_active and p.is_active order by o.obj_key, p.slug`))
+	for _, row := range rows {
+		key, slug := textAt(row, "obj_key"), textAt(row, "slug")
+		value := key
+		if intValue(row["pages"]) > 1 {
+			value = slug + "::" + key
+		}
+		out = append(out, object{"value": value, "label": key + " — " + textAt(row, "obj_label") + " (" + slug + ")"})
+	}
+	return out, err
 }
 
 // editDocument opens the editor with the document of the request over the

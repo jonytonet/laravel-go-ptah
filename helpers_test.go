@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
@@ -20,15 +21,28 @@ import (
 	"github.com/jonytonet/laravel-go-ptah"
 )
 
-type user struct{ ID int64 }
+type user struct {
+	ID            int64
+	Name          string
+	Email         string
+	Password      string
+	RememberToken *string
+}
 
-func (u user) AuthIdentifier() string  { return fmt.Sprint(u.ID) }
-func (u user) AuthPassword() string    { return "" }
-func (user) AuthRememberToken() string { return "" }
+func (u user) AuthIdentifier() string { return fmt.Sprint(u.ID) }
+func (u user) AuthPassword() string   { return u.Password }
+func (user) TableName() string        { return "users" }
+func (u user) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+	return *u.RememberToken
+}
 
 // The tables of a small shop: orders belong to customers, who live in cities.
 const shop = `
-create table users (id bigserial primary key, name text);
+create table users (id bigserial primary key, name text, email varchar(255) unique, password varchar(255) not null default '',
+	remember_token varchar(100), created_at timestamp(6), updated_at timestamp(6));
 create table cities (id bigserial primary key, name varchar(80) not null);
 create table customers (id bigserial primary key, name varchar(80) not null, city_id bigint, document varchar(20));
 create table orders (
@@ -47,6 +61,7 @@ insert into orders (id, customer_id, status, total, cents, paid, due, ordered_at
 	(4, 3, 'late', 1500, 150000, false, null, null, null, null, 'a_b', null),
 	(5, 2, 'open', 7, 700, false, '2026-12-05', '2026-12-05 09:00+00', null, null, 'gone', '2026-12-06 00:00+00');
 insert into order_items (order_id, qty) values (1, 2), (1, 3), (2, 1);
+select setval('users_id_seq', greatest((select last_value from users_id_seq), 1000));
 select setval('orders_id_seq', greatest((select last_value from orders_id_seq), 1000));`
 
 const ordersConfig = `{
@@ -78,7 +93,7 @@ func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest
 		Drivers:  []db.Driver{postgres.Driver},
 		Packages: []laravel.Package{p},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
-			m.Web.Append(auth.Session[user]{})
+			m.Web.Append(auth.Session[user]{}, inertia.Middleware{})
 		},
 		Migrations: []db.Migration{{Name: "2026_01_01_000000_shop", Run: func(ctx context.Context) error {
 			if _, err := db.From(ctx).ExecContext(ctx, shop); err != nil {

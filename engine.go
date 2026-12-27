@@ -108,12 +108,16 @@ func (p *Ptah) prepareScreen(r *web.Request, key string, action Action, intent s
 // load reads the config of a screen without asking the gate; nil when the
 // screen, or its table, does not exist.
 func (p *Ptah) load(r *web.Request, key string) (*engine, error) {
-	return p.loadFor(r, key, auth.ID(r), func(parent string) (*engine, error) { return p.prepareScreen(r, parent, Read, "") })
+	company, err := p.currentCompany(r)
+	if err != nil {
+		return nil, err
+	}
+	return p.loadFor(r, key, auth.ID(r), company, func(parent string) (*engine, error) { return p.prepareScreen(r, parent, Read, "") })
 }
 
-// loadFor is load for a user, with openParent for the parent of a detail
-// screen.
-func (p *Ptah) loadFor(ctx context.Context, key, user string, openParent func(key string) (*engine, error)) (*engine, error) {
+// loadFor is load for a user in a company, with openParent for the parent of a
+// detail screen. ctx is the request when there is one.
+func (p *Ptah) loadFor(ctx context.Context, key, user string, company int64, openParent func(key string) (*engine, error)) (*engine, error) {
 	s, err := p.screen(ctx, key, openParent)
 	if s == nil || err != nil {
 		return nil, err
@@ -125,8 +129,11 @@ func (p *Ptah) loadFor(ctx context.Context, key, user string, openParent func(ke
 	if cfg == nil {
 		return nil, nil
 	}
+	if err := p.denyColumns(ctx, s, cfg, user, company); err != nil {
+		return nil, err
+	}
 	return &engine{
-		app: p, screen: s, cfg: cfg, user: user, preferencesKey: preferencesKey(s.table), abilities: map[string]bool{},
+		app: p, screen: s, cfg: cfg, user: user, preferencesKey: p.preferencesKey(s.table, company), company: company, companyColumn: cfg.companyColumn(), abilities: map[string]bool{},
 		scope: scope{table: s.table, catalog: newCatalog(s.table, cfg.columns), relations: cfg.raw["relations"]},
 	}, nil
 }
@@ -161,8 +168,8 @@ func (p *Ptah) openScreen(r *web.Request, key string, restore bool) (*engine, er
 // what a person asked for. The gates need the request: they answered when the
 // person asked, and answer again when the person downloads the result. nil when
 // the screen no longer exists.
-func (p *Ptah) openForOwner(ctx context.Context, key, user string) (*engine, error) {
-	e, err := p.loadFor(ctx, key, user, func(parent string) (*engine, error) { return p.openForOwner(ctx, parent, user) })
+func (p *Ptah) openForOwner(ctx context.Context, key, user string, company int64) (*engine, error) {
+	e, err := p.loadFor(ctx, key, user, company, func(parent string) (*engine, error) { return p.openForOwner(ctx, parent, user, company) })
 	if e == nil || err != nil {
 		return nil, err
 	}

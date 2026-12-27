@@ -13,7 +13,13 @@ import (
 // format ptah PHP reads and writes. Screens of one table share them.
 const preferencesVersion = "2.3.0"
 
-func preferencesKey(table string) string { return "crud." + table }
+// Each company has its own.
+func (p *Ptah) preferencesKey(table string, company int64) string {
+	if company > 0 {
+		return "crud." + table + "@company:" + strconv.FormatInt(company, 10)
+	}
+	return "crud." + table
+}
 
 // loadPreferences also returns the names of the saved filters, in order.
 func loadPreferences(ctx context.Context, user, key string) (blob map[string]any, saved []string, err error) {

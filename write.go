@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 
 	"go.laravel.com/config"
 	"go.laravel.com/web"
@@ -57,8 +58,12 @@ func (e *engine) put(r *web.Request, data, current Record) (id any, redirect str
 	e.stamp(&values, current == nil)
 
 	var before Record
-	recorded := e.app.screens.recordsHistory(e.cfg.table)
-	if recorded && current != nil {
+	recorded, event := e.app.screens.recordsHistory(e.cfg.table), "created"
+	if current != nil {
+		event = "updated"
+	}
+	rules := e.app.rulesOf(r, e.cfg.table, event)
+	if (recorded || rules != nil) && current != nil {
 		if before, err = e.wholeRecord(r, current["id"]); err != nil {
 			return nil, "", false, err
 		}
@@ -66,20 +71,21 @@ func (e *engine) put(r *web.Request, data, current Record) (id any, redirect str
 	if id, err = e.write(r, values, current); err != nil {
 		return nil, "", false, err
 	}
-	if recorded {
+	if recorded || rules != nil {
 		after, err := e.wholeRecord(r, id)
 		if err != nil {
 			return id, "", true, err
 		}
+		changed := current == nil || len(e.changes(before, after).keys) > 0
+		written := maps.Clone(after)
 		if current == nil {
-			for field := range after {
-				if !values.has(field) {
-					delete(after, field)
-				}
-			}
-			e.recordHistory(r, id, "created", e.changes(nil, after))
-		} else if changes := e.changes(before, after); len(changes.keys) > 0 {
-			e.recordHistory(r, id, "updated", changes)
+			maps.DeleteFunc(written, func(field string, _ any) bool { return !values.has(field) })
+		}
+		if recorded && changed {
+			e.recordHistory(r, id, event, e.changes(before, written))
+		}
+		if changed {
+			e.tell(r, rules, after)
 		}
 	}
 

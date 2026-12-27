@@ -682,11 +682,17 @@ func (p *Ptah) deleteRecord(r *web.Request) *web.Response {
 		statement = updateTable(e.cfg.table, assignments{{"deleted_at", frag("current_timestamp")}}, where)
 		undo = record["id"]
 	}
+	rules := p.rulesOf(r, e.cfg.table, "deleted")
+	leaving, err := e.wholeRecord(r, record["id"])
+	if err != nil {
+		return web.Fail(err)
+	}
 	if _, err := execute(r, statement); err != nil {
 		slog.WarnContext(r, "ptah: the database refused to delete", "screen", e.screen.key, "id", record["id"], "error", err)
 		return refuse(p.deletionProblem(r, err))
 	}
 	e.recordHistory(r, record["id"], "deleted", ordered{})
+	e.tell(r, rules, leaving)
 	return respond(object{"ok": true, "messages": []any{object{"text": p.t("toast_deleted"), "level": "success", "undo": undo}}})
 }
 
@@ -718,6 +724,13 @@ func (p *Ptah) restoreRecord(r *web.Request) *web.Response {
 		return web.Fail(notFound())
 	}
 	e.recordHistory(r, r.PathValue("id"), "restored", ordered{})
+	if rules := p.rulesOf(r, e.cfg.table, "updated"); rules != nil {
+		row, err := e.wholeRecord(r, r.PathValue("id"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		e.tell(r, rules, row)
+	}
 	return respond(object{"ok": true, "messages": []any{object{"text": p.t("toast_restored"), "level": "success"}}})
 }
 
