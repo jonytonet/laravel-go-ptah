@@ -27,6 +27,14 @@ func (o *ordered) set(key string, value any) {
 	o.values[key] = value
 }
 
+// orderedOf takes pairs of key and value.
+func orderedOf(pairs ...any) (out ordered) {
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out.set(pairs[i].(string), pairs[i+1])
+	}
+	return out
+}
+
 func (o *ordered) remove(key string) {
 	delete(o.values, key)
 	o.keys = slices.DeleteFunc(o.keys, func(k string) bool { return k == key })

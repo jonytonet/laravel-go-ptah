@@ -123,15 +123,15 @@
 </head>
 <body>
 <div class="toolbar no-print">
-<button type="button" class="btn" onclick="ptahCopyTable()" id="ptah-copy-btn">&#128203; {{ t "print_btn_copy" }}</button>
-<button type="button" class="btn btn-primary" onclick="window.print()">&#128424; {{ t "print_btn_print" }}</button>
-<button type="button" class="btn" onclick="window.close()">{{ t "print_btn_close" }}</button>
+<button type="button" class="btn" onclick="ptahCopyTable()" id="ptah-copy-btn">&#128203; {{ ptahText "print_btn_copy" }}</button>
+<button type="button" class="btn btn-primary" onclick="window.print()">&#128424; {{ ptahText "print_btn_print" }}</button>
+<button type="button" class="btn" onclick="window.close()">{{ ptahText "print_btn_close" }}</button>
 </div>
 <div class="sheet">
 <div class="doc-header">
 <h1>{{ .Title }}</h1>
-<div class="doc-meta"><span><strong>{{ t "print_generated_at" }}:</strong> {{ .Generated }}</span><span><strong>{{ t "print_total_records" }}:</strong> {{ .Total }}</span></div>
-<div class="doc-filters">{{ range .Filters }}<span class="chip"><b>{{ .Label }}:</b> {{ .Value }}</span>{{ else }}<span class="chip">{{ t "print_no_filters" }}</span>{{ end }}</div>
+<div class="doc-meta"><span><strong>{{ ptahText "print_generated_at" }}:</strong> {{ .Generated }}</span><span><strong>{{ ptahText "print_total_records" }}:</strong> {{ .Total }}</span></div>
+<div class="doc-filters">{{ range .Filters }}<span class="chip"><b>{{ .Label }}:</b> {{ .Value }}</span>{{ else }}<span class="chip">{{ ptahText "print_no_filters" }}</span>{{ end }}</div>
 {{ if .Notice }}<div class="truncated-note">{{ .Notice }}</div>
 {{ end }}</div>
 {{ if .Rows }}<div class="table-wrap"><table class="print-table" id="ptah-print-table"><thead><tr>
@@ -140,7 +140,7 @@
 {{- range .Rows }}<tr{{ if .Style }} style="{{ .Style }}"{{ end }}>{{ range .Cells }}<td class="{{ .Align }}">{{ .HTML }}</td>{{ end }}</tr>{{ end -}}
 </tbody>
 {{- if .Totals }}<tfoot><tr>{{ range .Totals }}<td class="{{ .Align }}">{{ .Label }}</td>{{ end }}</tr></tfoot>{{ end -}}
-</table></div>{{ else }}<div class="no-data">{{ t "print_no_data" }}</div>{{ end }}
+</table></div>{{ else }}<div class="no-data">{{ ptahText "print_no_data" }}</div>{{ end }}
 </div>
 <script>
         // Copies the rendered table to the clipboard in two flavours:
@@ -162,8 +162,8 @@
                 var original = btn.dataset.label || btn.innerHTML;
                 btn.dataset.label = original;
                 btn.innerHTML = ok
-                    ? '✅ ' + {{ t "print_copy_success" }}
-                    : '⚠️ ' + {{ t "print_copy_failed" }};
+                    ? '✅ ' + {{ ptahText "print_copy_success" }}
+                    : '⚠️ ' + {{ ptahText "print_copy_failed" }};
                 setTimeout(function () { btn.innerHTML = original; }, 2000);
             };
 

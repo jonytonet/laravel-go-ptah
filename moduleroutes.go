@@ -86,6 +86,9 @@ func (p *Ptah) moduleRoutes(route *routing.Router) {
 			route.Delete("/{id}/logo", p.manages(p.removeLogo))
 		})
 	}
+	if p.cfg.AI.Enabled {
+		p.aiRoutes(route)
+	}
 	if p.menuOn() {
 		route.Get("/ptah-menu", p.adminPage("Menu", "navbar_admin_menu", structure))
 		route.Prefix("/ptah/api/admin/menu").Group(func(route *routing.Router) {

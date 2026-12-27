@@ -359,3 +359,12 @@ func TestLogin(t *testing.T) {
 		(person{t, client.NewBrowser()}).want(422, "POST", "/ptah/api/auth/login", map[string]any{"email": "bia@example.test", "password": "x"})
 	}
 }
+
+func TestErrorPage(t *testing.T) {
+	page := newApp(t, orders()).NewBrowser().ActingAs(&user{ID: 1}).Get("/nowhere")
+	for _, part := range []string{"<html ", "<title>404 · Page not found — ", `<p class="err-code">404</p>`, `class="err-btn err-btn--primary"`} {
+		if page.Status != 404 || !strings.Contains(page.Body, part) {
+			t.Fatalf("%d, without %s: %.3000s", page.Status, part, page.Body)
+		}
+	}
+}

@@ -14,6 +14,7 @@ package ptah
 
 import (
 	"context"
+	"io/fs"
 	"log/slog"
 	"strings"
 	"sync"
@@ -93,17 +94,20 @@ type Ptah struct {
 	settings    []SettingDef
 	auth        AuthConfig
 	accounts    accounts
+	aiTools     []AITool
+	aiCommands  []namedCommand
 	warned      sync.Map
 }
 
 // New returns the package. Each configure function changes the settings read
 // from the environment.
 func New(configure ...func(cfg *Config)) *Ptah {
-	return &Ptah{
+	p := &Ptah{
 		configure: configure, masks: map[string]Mask{}, cellMethods: map[string]CellMethod{},
 		visibility: map[string]ActionVisibility{}, lookups: map[string]LookupSource{}, bulk: map[string]BulkHandler{},
 		widgets: map[string][]Widget{}, auth: AuthConfig{Home: "/dashboard", PhotoDisk: "public"},
 	}
+	return p.AITools(p.ownAITools()...)
 }
 
 // Screens registers screens. A screen that is not registered does not exist
@@ -196,6 +200,11 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 	app.Channels(p.channels)
 	app.Jobs(generateExport{}, sendNotification{})
 	app.ViewFuncs(p.viewFuncs)
+	views, err := fs.Sub(viewFiles, "views")
+	if err != nil {
+		return err
+	}
+	app.Views("ptah", views)
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(web.MiddlewareFunc(trackRequest), web.MiddlewareFunc(shareDocument))
 	})

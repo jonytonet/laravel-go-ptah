@@ -532,7 +532,7 @@ func (c *column) heading() string {
 	return strings.Join(words, " ")
 }
 
-//go:embed views/print.html
+//go:embed views
 var viewFiles embed.FS
 
 // printPayload adds the listing to payload, with the cells as the screen shows
@@ -649,7 +649,7 @@ func (p *Ptah) printListing(r *web.Request) *web.Response {
 }
 
 func (p *Ptah) writePrintPage(out io.Writer, payload map[string]any) error {
-	page, err := template.New("print.html").Funcs(template.FuncMap{"t": func(key string) string { return p.t(key) }}).ParseFS(viewFiles, "views/print.html")
+	page, err := template.New("print.html").Funcs(template.FuncMap{"ptahText": func(key string) string { return p.t(key) }}).ParseFS(viewFiles, "views/print.html")
 	if err != nil {
 		return err
 	}

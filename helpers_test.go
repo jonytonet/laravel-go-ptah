@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -92,6 +93,7 @@ func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{postgres.Driver},
 		Packages: []laravel.Package{p},
+		Views:    fstest.MapFS{"errors/404.html": {Data: []byte(`{{template "ptah::errors.layout" .}}`)}},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web.Append(auth.Session[user]{}, inertia.Middleware{})
 		},

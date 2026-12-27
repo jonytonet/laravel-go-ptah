@@ -96,6 +96,7 @@ func ScreenChanged(r *web.Request, screen string) error {
 // channels authorizes the default private channels: whoever reads a screen
 // listens to it, in the active company only.
 func (p *Ptah) channels(channel *routing.Channels) {
+	channel.PrivateRequest(notificationChannel+"{user}", p.ownsNotifications)
 	seen := map[string]bool{}
 	for _, s := range p.screens {
 		name := (&screenConfig{table: s.table}).defaultChannel()

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -241,9 +242,32 @@ func (p *Ptah) viewFuncs(ctx context.Context) template.FuncMap {
 			return template.HTML(themeScript(theme()["mode"], nonceAttribute(ctx)) + p.themeStyles(ctx))
 		},
 		"ptahStyles": func() template.HTML { return template.HTML(p.themeStyles(ctx)) },
+		"ptahError":  func(page web.ErrorPage) errorPage { return p.errorPage(ctx, page) },
 		"ptahText":   func(key string) string { return p.t(key) },
 		"ptahLocale": func() string { return p.locale },
 		"ptahHome":   func() string { return p.home() },
 		"ptahBack":   func() string { return firstFilled(doc.back, p.home()) },
 	}
+}
+
+// errorPage is what the page of an error shows.
+type errorPage struct {
+	web.ErrorPage
+	App, Code, Heading, Body string
+}
+
+func (p *Ptah) errorPage(ctx context.Context, page web.ErrorPage) errorPage {
+	out := errorPage{ErrorPage: page, App: config.From(ctx).App.Name, Code: strconv.Itoa(page.Status)}
+	heading, body := "error_"+out.Code+"_title", "error_"+out.Code+"_body"
+	if page.Status == http.StatusForbidden {
+		heading = "error_403_heading"
+	}
+	// A status without a text in the catalog shows the message of the framework.
+	if out.Heading = p.t(heading); out.Heading == heading {
+		out.Heading = page.Message
+	}
+	if out.Body = p.t(body); out.Body == body {
+		out.Body = ""
+	}
+	return out
 }
