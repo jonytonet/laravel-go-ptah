@@ -2,7 +2,7 @@
 
 This app uses `laravel-go-ptah` (package `ptah`), the Laravel for Go port of jonytonet/ptah. A CRUD
 screen is **not** hand-written code: it is a `ptah.NewScreen(...)` in the `Screens(...)` of the
-`ptah.New()` that `bootstrap/app.go` lists in `Packages`, plus a JSON config in the `crud_configs`
+`ptah.New()` that `bootstrap/app.go` lists in `Packages` (`screens/screens.go`), plus a JSON config in the `crud_configs`
 table (the same JSON as the PHP package), served on ptah's headless API (`/ptah/api/crud/{screen}`)
 and drawn by `@ptah-ui/kit` (`resources/js/pages/Ptah/Crud.tsx`).
 

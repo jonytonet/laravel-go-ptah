@@ -8,7 +8,7 @@ description: Build and change a Laravel for Go app that uses laravel-go-ptah (th
 `laravel-go-ptah` gives a Laravel for Go app config-driven CRUD screens. Three pieces, always:
 
 1. **The screen** — `ptah.NewScreen("<key>", "<table>")`, in the `Screens(...)` of the `ptah.New()`
-   that `bootstrap/app.go` lists in `Packages`. The key is what the API URL uses
+   that `bootstrap/app.go` lists in `Packages` (`screens/screens.go`, where `All` lists them). The key is what the API URL uses
    (`/ptah/api/crud/<key>`); the client never names the table. `.Page("/path")` gives it a page
    (`Ptah/Crud`), and `.Gate(g)`, `.Hooks(ptah.Hooks{...})`, `.History()`, `.Attachments()`,
    `.Hidden("column")`, `.Label`, `.Icon`, `.HideFromMenu()` and `.ConfigRoute` change the rest.

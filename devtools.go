@@ -29,24 +29,6 @@ func devCommands() []laravel.Command {
 // managedColumns are filled by the engine, never by a form.
 var managedColumns = []string{"id", "created_at", "updated_at", "deleted_at", "created_by", "updated_by", "deleted_by"}
 
-// storedConfig is a row of crud_configs.
-type storedConfig struct {
-	model, route string
-	config       map[string]any
-}
-
-func storedConfigs(ctx context.Context) ([]storedConfig, error) {
-	if exists, err := newCatalog("", nil).hasTable(ctx, "crud_configs"); !exists || err != nil {
-		return nil, err
-	}
-	rows, err := selectRecords(ctx, frag("select model, route, config from crud_configs order by model, route"))
-	out := make([]storedConfig, len(rows))
-	for i, row := range rows {
-		out[i] = storedConfig{textAt(row, "model"), textAt(row, "route"), asMap(row["config"])}
-	}
-	return out, err
-}
-
 // columnShape is a column with what a form needs to fill it.
 type columnShape struct {
 	tableColumn

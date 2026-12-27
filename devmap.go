@@ -258,23 +258,28 @@ func describeEntity(ctx context.Context, m modelDecl, declared []modelDecl) (map
 
 func (p *Ptah) mapScreens(ctx context.Context) ([]mapScreen, error) {
 	out := []mapScreen{}
-	rows, err := storedConfigs(ctx)
+	// The map also opens before the migrations of ptah run.
+	exists, err := newCatalog("", nil).hasTable(ctx, "crud_configs")
+	var rows []storedConfig
+	if exists && err == nil {
+		rows, err = storedConfigs(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
 		cols := len(asList(row.config["cols"]))
 		screen := mapScreen{
-			Model: row.model, Route: row.route, Permission: at(row.config, "permissions", "permissionIdentifier"), Cols: &cols,
+			Model: row.table, Route: row.route, Permission: at(row.config, "permissions", "permissionIdentifier"), Cols: &cols,
 			Filters: len(asList(row.config["customFilters"])), Screens: []string{},
 		}
-		for _, s := range p.screens.allOf(row.model) {
+		for _, s := range p.screens.allOf(row.table) {
 			screen.Screens = append(screen.Screens, s.key)
 		}
 		out = append(out, screen)
 	}
 	for _, s := range p.screens {
-		if !slices.ContainsFunc(rows, func(row storedConfig) bool { return row.model == s.table }) {
+		if !slices.ContainsFunc(rows, func(row storedConfig) bool { return row.table == s.table }) {
 			out = append(out, mapScreen{Model: s.table, Screens: []string{s.key}})
 		}
 	}

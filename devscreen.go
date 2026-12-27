@@ -69,9 +69,6 @@ func (s *screenCommand) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// shortName is the class in a PHP name: App\Models\Product is Product.
-func shortName(name string) string { return name[strings.LastIndexAny(name, `\/`)+1:] }
-
 // findConfigs finds the configs of a table, of a screen, or of a model name.
 func (p *Ptah) findConfigs(ctx context.Context, input string) ([]storedConfig, error) {
 	rows, err := storedConfigs(ctx)
@@ -79,15 +76,15 @@ func (p *Ptah) findConfigs(ctx context.Context, input string) ([]storedConfig, e
 		return nil, err
 	}
 	of := func(table string) []storedConfig {
-		return slices.DeleteFunc(slices.Clone(rows), func(row storedConfig) bool { return row.model != table })
+		return slices.DeleteFunc(slices.Clone(rows), func(row storedConfig) bool { return row.table != table })
 	}
 	input = strings.TrimSpace(input)
-	short := strings.ToLower(shortName(input))
+	short := strings.ToLower(shortClass(input))
 	tables := []string{input, strings.ReplaceAll(input, `\`, "/")}
 	if s := p.screens.find(input); s != nil {
 		tables = append(tables, s.table)
 	}
-	tables = append(tables, plural(snake(shortName(input))))
+	tables = append(tables, plural(snake(shortClass(input))))
 	for _, table := range tables {
 		if found := of(table); len(found) > 0 {
 			return found, nil
@@ -95,21 +92,21 @@ func (p *Ptah) findConfigs(ctx context.Context, input string) ([]storedConfig, e
 	}
 	var matches []storedConfig
 	for _, row := range rows {
-		if row.isNamed(short) || slices.ContainsFunc(p.screens.allOf(row.model), func(s *Screen) bool {
+		if row.isNamed(short) || slices.ContainsFunc(p.screens.allOf(row.table), func(s *Screen) bool {
 			key := strings.ToLower(s.key)
 			return key == short || key == plural(short)
 		}) {
 			matches = append(matches, row)
 		}
 	}
-	if len(matches) == 0 || slices.ContainsFunc(matches, func(row storedConfig) bool { return row.model != matches[0].model }) {
+	if len(matches) == 0 || slices.ContainsFunc(matches, func(row storedConfig) bool { return row.table != matches[0].table }) {
 		return nil, nil
 	}
 	return matches, nil
 }
 
 func (row storedConfig) isNamed(short string) bool {
-	return strings.EqualFold(row.model, short) || strings.EqualFold(shortName(textAt(row.config, "crud")), short)
+	return strings.EqualFold(row.table, short) || strings.EqualFold(shortClass(textAt(row.config, "crud")), short)
 }
 
 type screenSummary struct {
@@ -133,7 +130,7 @@ type screenSummary struct {
 func (p *Ptah) summarize(row storedConfig) *screenSummary {
 	cfg := row.config
 	out := &screenSummary{
-		Model: row.model, Route: row.route, Class: orElse(cfg["crud"], row.model), Title: cfg["displayName"],
+		Model: row.table, Route: row.route, Class: orElse(cfg["crud"], row.table), Title: cfg["displayName"],
 		Permission: at(cfg, "permissions", "permissionIdentifier"),
 		Hidden:     []string{}, Columns: []string{}, Filters: []string{}, Actions: []string{}, Styles: []string{}, Joins: []string{},
 	}
@@ -252,7 +249,7 @@ func columnSummary(c map[string]any) string {
 	note("mask", set("colsMask"), "")
 	note("rel", set("colsRelacao"), set("colsRelacaoExibe"))
 	note("rel", set("colsRelacaoNested"), "")
-	note("sd", shortName(set("colsSDModel")), set("colsSDLabel"))
+	note("sd", shortClass(set("colsSDModel")), set("colsSDLabel"))
 	note("sd-service", set("colsSDService"), "")
 	if options := itemsOf(c["colsSelect"]); len(options) > 0 {
 		note("options", fmt.Sprint(len(options)), "")

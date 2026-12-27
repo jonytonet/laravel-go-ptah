@@ -1,6 +1,7 @@
 package ptah_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,7 +90,7 @@ func TestScreenSummary(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	client, _ := project(t, orders().Screens(ptah.NewScreen("people", "customers"), ptah.NewScreen("tests", "order_items")),
+	client, _ := project(t, orders().BulkHandler("Orders", func(context.Context, []any, string, string) error { return nil }).Screens(ptah.NewScreen("people", "customers"), ptah.NewScreen("tests", "order_items")),
 		map[string]string{"PTAH_MODULE_PERMISSIONS": "true"}, map[string]string{"handlers/a.go": "package a\nvar x = ptah.RequirePermission(\"reports\", ptah.Read)"})
 	run(t, client, access)
 	says(t, client, 1, "ptah:check orders --as=99", "no user with id 99")
@@ -102,12 +103,13 @@ func TestCheck(t *testing.T) {
 		{"colsNomeFisico": "x", "colsRelacao": "nobody", "colsRelacaoExibe": "name"},
 		{"colsTipo": "action", "colsNomeLogico": "Pay", "actionType": "link", "actionValue": "/x", "actionVisibleWhen": [{"field": "a", "condition": "like"}]}],
 		"customFilters": [{"field": "nope"}, {"field": "c", "whereHas": "city", "colRelation": "nope"}],
-		"broadcast": {"enabled": true}, "permissions": {"permissionIdentifier": "people.secret"}}`)
+		"broadcast": {"enabled": true}, "permissions": {"permissionIdentifier": "people.secret"},
+		"filters": [{"field": "name", "colsColour": "red"}], "itemsPerPage": 5}`)
 	configure(t, client, "cities", "", `{"cols": []}`)
 	configure(t, client, "order_items", "", `{"cols": [{"colsNomeFisico": "order_id", "colsTipo": "number"}, {"colsNomeFisico": "qty", "colsTipo": "number"}]}`)
 	says(t, client, 1, "ptah:check --write", `no registered screen reads table "cities"`, `mask "nope" is not registered`, `sort column "gone" is not in customers`,
 		`col "ghost" is not a column of customers`, `relation "nobody" is not a relationship on Customer`, "has an invalid rule", `filter "nope" is not a column`,
-		`column "nope" is not in cities`, "PUBLIC channel", `column "name" is NOT NULL without a default`, "render: HTTP 403 — run with --as=<user id>",
+		`column "nope" is not in cities`, "PUBLIC channel", `error  old list 'filters': the screen reads 'customFilters'`, "warn   old settings: itemsPerPage", `column "name" is NOT NULL without a default`, "render: HTTP 403 — run with --as=<user id>",
 		"write failed on create: ", "✔ order_items", "people.secret  crud_config customers", "reports  handlers/a.go:2")
 	found := decode(says(t, client, 1, "ptah:check --json"))
 	if dig(found, "summary.error") != 2.0 || dig(found, "summary.ok") != 2.0 || dig(found, "screens.1.status") != "error" {

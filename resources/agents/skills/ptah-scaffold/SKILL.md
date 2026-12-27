@@ -22,7 +22,7 @@ laravel migrate
 It writes `database/migrations/<stamp>_create_<table>_table.go`, `models/<entity>.go`, the config row
 in `crud_configs` (the PHP generator's defaults: export on, filterable columns,
 `permissionIdentifier` `page<Entity>`) and registers
-`ptah.NewScreen("<table>", "<table>").Page("/<table>")` with the other screens of the app. `laravel`
+`ptah.NewScreen("<table>", "<table>").Page("/<table>")` in `screens/screens.go`. `laravel`
 builds the app again on its next command; restart a server or an `ptah:mcp` that is already running.
 
 ## 2. Several related entities

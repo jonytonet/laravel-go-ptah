@@ -84,10 +84,14 @@ func (k *checkCommand) Run(ctx context.Context, c *console.Console) error {
 		}
 		return nil
 	}
+	facts, err := p.configFacts(ctx, rows)
+	if err != nil {
+		return err
+	}
 	screens := []checkedScreen{}
 	total := map[string]int{}
 	for _, row := range rows {
-		checked, err := p.checkScreen(ctx, row, v, k.write)
+		checked, err := p.checkScreen(ctx, facts, row, v, k.write)
 		if err != nil {
 			return err
 		}
@@ -139,14 +143,19 @@ func printChecks(c *console.Console, screens []checkedScreen, unknown []unknownK
 }
 
 func (p *Ptah) isAbout(row storedConfig, name string) bool {
-	return row.isNamed(shortName(name)) || strings.EqualFold(row.model, name) || row.model == plural(snake(shortName(name))) ||
-		slices.ContainsFunc(p.screens.allOf(row.model), func(s *Screen) bool { return strings.EqualFold(s.key, name) })
+	return row.isNamed(shortClass(name)) || strings.EqualFold(row.table, name) || row.table == tableOfModel(name) ||
+		slices.ContainsFunc(p.screens.allOf(row.table), func(s *Screen) bool { return strings.EqualFold(s.key, name) })
 }
 
-func (p *Ptah) checkScreen(ctx context.Context, row storedConfig, v viewer, write bool) (checkedScreen, error) {
-	k := &checker{p: p, table: row.model, config: row.config, findings: []checkFinding{}}
+func (p *Ptah) checkScreen(ctx context.Context, facts *configFacts, row storedConfig, v viewer, write bool) (checkedScreen, error) {
+	k := &checker{p: p, table: row.table, config: row.config, findings: []checkFinding{}}
 	err := k.screen(ctx, row, v, write)
-	out := checkedScreen{Model: row.model, Route: row.route, Status: "ok", Findings: k.findings}
+	// What ptah:config:doctor says of the config, without naming it again.
+	audited, _ := p.auditConfig(facts, row.label(), row.config, false)
+	for _, f := range audited {
+		k.say(f.level, "%s", strings.Replace(f.text, " ["+row.label()+"]", "", 1))
+	}
+	out := checkedScreen{Model: row.table, Route: row.route, Status: "ok", Findings: k.findings}
 	for _, f := range k.findings {
 		if f.Level == "error" || f.Level == "warning" && out.Status == "ok" {
 			out.Status = f.Level
@@ -172,7 +181,7 @@ func (k *checker) say(level, format string, args ...any) {
 func (k *checker) screen(ctx context.Context, row storedConfig, v viewer, write bool) (err error) {
 	list := k.p.screens.allOf(k.table)
 	if len(list) == 0 {
-		k.say("error", "no registered screen reads table %q — register it with ptah.NewScreen in the Screens of the package", k.table)
+		k.say("error", "no registered screen reads table %q — add ptah.NewScreen to screens/screens.go", k.table)
 		return nil
 	}
 	reader := list[0]
@@ -218,7 +227,7 @@ func (k *checker) inspect(ctx context.Context) error {
 	for i, c := range k.columns {
 		plain[i] = c.tableColumn
 	}
-	known, model := newCatalog(k.table, plain), firstFilled(shortName(textAt(k.config, "crud")), modelOfTable(k.table))
+	known, model := newCatalog(k.table, plain), firstFilled(shortClass(textAt(k.config, "crud")), modelOfTable(k.table))
 	if k.p.screens.recordsHistory(k.table) {
 		if exists, err := known.hasTable(ctx, "ptah_record_history"); err != nil {
 			return err
@@ -581,7 +590,7 @@ func (p *Ptah) unknownKeys(ctx context.Context, rows []storedConfig) ([]unknownK
 		}
 	}
 	for _, row := range rows {
-		add(textAt(row.config["permissions"], "permissionIdentifier"), "crud_config "+row.model)
+		add(textAt(row.config["permissions"], "permissionIdentifier"), "crud_config "+row.table)
 	}
 	for _, key := range storedKeys(places) {
 		where := strings.Join(places[key][:min(len(places[key]), 3)], ", ")
