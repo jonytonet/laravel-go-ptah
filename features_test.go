@@ -46,6 +46,9 @@ func expect(t *testing.T, name string, answer any, want map[string]any) {
 
 func TestKanban(t *testing.T) {
 	client := featuresApp(t)
+	if _, prefs := call(t, client, "PUT", "orders/preferences", map[string]any{"view_mode": "kanban"}); prefs["view_mode"] != "kanban" {
+		t.Errorf("the board is a view to remember: %v", prefs["view_mode"])
+	}
 	_, board := call(t, client, "GET", "orders/kanban", nil)
 	expect(t, "board", board, map[string]any{
 		"columns.0.value": "paid", "columns.0.total": 2.0, "columns.0.cards.0.id": 3.0, "columns.0.cards.0.title": "Acme", "columns.0.cards.0.style": "background: green",

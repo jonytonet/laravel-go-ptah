@@ -133,6 +133,9 @@ func TestPreferencesAreSavedPerPerson(t *testing.T) {
 		dig(prefs, "column_widths.total") != 60.0 || prefs["view_mode"] != "cards" || prefs["view_density"] != "global" {
 		t.Errorf("preferences: %v", prefs)
 	}
+	if _, prefs := call(t, client, "PUT", "orders/preferences", map[string]any{"view_mode": "kanban"}); prefs["view_mode"] != "cards" {
+		t.Errorf("a screen without a board: %v", prefs["view_mode"])
+	}
 	if status, _ := call(t, client, "POST", "orders/columns/reset", map[string]any{"field": "nope"}); status != 422 {
 		t.Errorf("reset of an unknown column: %d", status)
 	}

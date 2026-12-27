@@ -175,12 +175,14 @@ func withoutEmpty(m map[string]any) map[string]any {
 
 // preferences only names columns this person can see.
 func (e *engine) preferences() object {
-	columns, widths, order := object{}, object{}, []any{}
-	for field, visible := range e.columns {
-		if e.known(field) {
-			columns[field] = !phpEmpty(visible)
+	// The menu of columns follows the order of these keys.
+	var columns ordered
+	for _, c := range e.cfg.cols {
+		if visible, ok := e.columns[c.field]; ok && e.known(c.field) {
+			columns.set(c.field, !phpEmpty(visible))
 		}
 	}
+	widths, order := object{}, []any{}
 	for field, width := range e.columnWidths {
 		if e.known(field) {
 			widths[field] = width
@@ -217,7 +219,7 @@ func (e *engine) changePreferences(ctx context.Context, input map[string]any) er
 	if v := textAt(input, "view_density"); slices.Contains([]string{"global", "compact", "comfortable", "spacious"}, v) {
 		e.viewDensity = v
 	}
-	if v := textAt(input, "view_mode"); slices.Contains([]string{"auto", "table", "cards"}, v) {
+	if v := textAt(input, "view_mode"); slices.Contains([]string{"auto", "table", "cards"}, v) || v == "kanban" && e.kanbanEnabled() || v == "calendar" && e.calendarEnabled() {
 		e.viewMode = v
 	}
 	if collapsed, ok := input["actions_collapsed"].(bool); ok {
