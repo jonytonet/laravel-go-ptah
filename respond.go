@@ -35,6 +35,8 @@ func orderedOf(pairs ...any) (out ordered) {
 	return out
 }
 
+func (o ordered) MarshalJSON() ([]byte, error) { return encodeJSON(o), nil }
+
 func (o *ordered) remove(key string) {
 	delete(o.values, key)
 	o.keys = slices.DeleteFunc(o.keys, func(k string) bool { return k == key })

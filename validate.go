@@ -187,7 +187,7 @@ func referenceDay(ctx context.Context, param string) (time.Time, bool) {
 	default:
 		return parseMoment(strings.TrimSpace(param))
 	}
-	y, m, d := date.Now(ctx).Date()
+	y, m, d := date.Now(ctx).UTC().Date()
 	return time.Date(y, m, d+days, 0, 0, 0, 0, time.UTC), true
 }
 

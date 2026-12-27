@@ -215,6 +215,7 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 	})
 	app.Commands(&pruneExports{})
 	app.Commands(moduleCommands()...)
+	app.Commands(devCommands()...)
 	app.Commands(configCommands()...)
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) { s.Command("ptah:export-prune").Hourly() })
 	app.Web(func(route *routing.Router, _ *config.Config) {

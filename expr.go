@@ -1126,7 +1126,7 @@ func callFunction(ctx context.Context, name string, args []any) (any, error) {
 		}
 		return out, nil
 	case "now":
-		return date.Now(ctx).Format("2006-01-02 15:04:05"), nil
+		return date.Now(ctx).UTC().Format("2006-01-02 15:04:05"), nil
 	case "uuid":
 		return str.UUID(), nil
 	}

@@ -149,7 +149,7 @@ func (e *engine) savePreferences(ctx context.Context) error {
 		company = e.company
 	}
 	return storePreferences(ctx, e.user, e.preferencesKey, object{
-		"_version": preferencesVersion, "_lastModified": date.Now(ctx).Format("2006-01-02T15:04:05-07:00"), "company": company,
+		"_version": preferencesVersion, "_lastModified": date.Now(ctx).UTC().Format("2006-01-02T15:04:05-07:00"), "company": company,
 		"table": object{"orderBy": e.sort, "direction": e.direction, "perPage": e.perPage, "columns": e.columnOrder, "currentPage": e.page},
 		"filters": object{
 			"lastUsed": withoutEmpty(e.filters), "operators": e.operators, "dateRanges": withoutEmpty(e.dateRanges),
