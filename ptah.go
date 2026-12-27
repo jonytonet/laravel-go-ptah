@@ -13,6 +13,7 @@
 package ptah
 
 import (
+	"context"
 	"log/slog"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+	"go.laravel.com/web"
 )
 
 // Config is the settings of the package. New reads them from the environment.
@@ -37,6 +39,17 @@ type Config struct {
 	// MaskPresets are the mask presets that are on, such as br.
 	// PTAH_MASK_PRESETS sets them, separated by commas.
 	MaskPresets []string
+	// FormDraft keeps in the browser what a person typed in a form they closed,
+	// in the screens whose config does not say. PTAH_CRUD_FORM_DRAFT sets it.
+	FormDraft bool
+	// AttachmentDisk is a private disk. PTAH_ATTACHMENTS_DISK sets it.
+	AttachmentDisk string
+	// AttachmentMaxKB is the largest attached file. PTAH_ATTACHMENTS_MAX_KB sets
+	// it.
+	AttachmentMaxKB int64
+	// AttachmentTypes are the extensions accepted, separated by commas.
+	// PTAH_ATTACHMENTS_MIMES sets it.
+	AttachmentTypes string
 }
 
 // Ptah is the package. Configure it with its methods, then list it in
@@ -113,10 +126,15 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		FilterPanel:     env.String("PTAH_CRUD_FILTER_PANEL", "accordion"),
 		RowActions:      env.String("PTAH_CRUD_ROW_ACTIONS", "merged"),
 		MaskPresets:     strings.Split(env.String("PTAH_MASK_PRESETS", ""), ","),
+		FormDraft:       env.Bool("PTAH_CRUD_FORM_DRAFT", false),
+		AttachmentDisk:  env.String("PTAH_ATTACHMENTS_DISK", "local"),
+		AttachmentMaxKB: int64(env.Int("PTAH_ATTACHMENTS_MAX_KB", 10240)),
+		AttachmentTypes: env.String("PTAH_ATTACHMENTS_MIMES", defaultAttachments),
 	}
 	for _, change := range p.configure {
 		change(&p.cfg)
 	}
+	p.cfg.AttachmentMaxKB = max(p.cfg.AttachmentMaxKB, 1)
 	p.locale = localeOf(p.cfg.Locale)
 	p.presets = nil
 	for _, name := range p.cfg.MaskPresets {
@@ -128,11 +146,20 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 
 	app.Services(p)
 	app.Migrations(migrations...)
+	if p.screens.first(func(s *Screen) bool { return s.history }) != nil {
+		app.Migrations(historyMigration)
+	}
+	if p.screens.first(func(s *Screen) bool { return s.attachments }) != nil {
+		app.Migrations(attachmentsMigration)
+	}
+	app.Channels(p.channels)
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(p.routes)
 	})
 	return nil
 }
+
+func servicesOf(ctx context.Context) *Ptah { return laravel.ServicesOf[*Ptah](ctx) }
 
 func (p *Ptah) routes(route *routing.Router) {
 	// The path of ptah PHP, which is the default of the client.
@@ -153,6 +180,15 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Put("/filters/labels", p.filterLabels)
 		route.Post("/form/change", p.changeField)
 		route.Get("/form/triggers", p.formTriggers)
+		route.Post("/form/draft", p.draftForm)
+		route.Get("/kanban", p.showKanban)
+		route.Get("/calendar", p.showCalendar)
+		route.Get("/attachments/counts", p.countAttachments)
+		route.Get("/import", p.importInfo)
+		route.Post("/import", p.uploadImport).Limits(web.Limits{Uploads: 64 << 20})
+		route.Post("/import/preview", p.previewImport)
+		route.Post("/import/run", p.runImport)
+		route.Delete("/import/{token}", p.discardImport)
 		route.Get("/create", p.newRecord)
 		route.Get("/", p.index)
 		route.Post("/", p.createRecord)
@@ -163,7 +199,11 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Delete("/{id}", p.deleteRecord)
 		// One pattern for every verb: {id}/restore would be ambiguous with
 		// lookup/{field}, which this one is not.
-		route.Post("/{id}/{verb}", p.recordVerb)
+		uploads := attachmentsPerUpload*p.cfg.AttachmentMaxKB*1024 + 2<<20
+		route.Get("/{id}/{verb}", p.recordView)
+		route.Post("/{id}/{verb}", p.recordVerb).Limits(web.Limits{Uploads: uploads})
+		route.Get("/{id}/attachments/{attachment}/download", p.downloadAttachment)
+		route.Delete("/{id}/attachments/{attachment}", p.removeAttachment)
 	})
 }
 

@@ -85,22 +85,39 @@ type join struct {
 // when the person may not run the action. intent is the switch of the config
 // that also has to be on, such as create; empty for none.
 func (p *Ptah) prepare(r *web.Request, action Action, intent string) (*engine, error) {
-	s := p.screens.find(r.PathValue("screen"))
-	if s == nil {
+	return p.prepareScreen(r, r.PathValue("screen"), action, intent)
+}
+
+func (p *Ptah) prepareScreen(r *web.Request, key string, action Action, intent string) (*engine, error) {
+	e, err := p.load(r, key)
+	if err != nil {
+		return nil, err
+	}
+	if e == nil {
 		return nil, notFound()
+	}
+	if err := p.authorize(r, e.screen, action); err != nil {
+		return nil, err
+	}
+	if intent != "" && !e.cfg.allows(intent) {
+		return nil, p.forbidden()
+	}
+	return e, nil
+}
+
+// load reads the config of a screen without asking the gate; nil when the
+// screen, or its table, does not exist.
+func (p *Ptah) load(r *web.Request, key string) (*engine, error) {
+	s, err := p.screen(r, key)
+	if s == nil || err != nil {
+		return nil, err
 	}
 	cfg, err := loadConfig(r, p.screens, s)
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
 	if cfg == nil {
-		return nil, notFound()
-	}
-	if err := p.authorize(r, s, action); err != nil {
-		return nil, err
-	}
-	if intent != "" && !cfg.allows(intent) {
-		return nil, p.forbidden()
+		return nil, nil
 	}
 	return &engine{
 		app: p, screen: s, cfg: cfg, user: auth.ID(r), preferencesKey: preferencesKey(s.table), abilities: map[string]bool{},

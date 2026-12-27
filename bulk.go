@@ -86,9 +86,16 @@ func (e *engine) runAction(r *web.Request, name string, ids []any) (ok bool, rem
 			// Only what is already in the trash goes for good.
 			where = allOf(where, inTrash)
 		}
+		leaving, err := e.historyIDs(r, where)
+		if err != nil {
+			return false, nil, err
+		}
 		done, err := execute(r, frag(statement+" where "+where.sql, where.args...))
 		if err != nil {
 			return false, nil, failed("deleting records of "+e.cfg.table, err)
+		}
+		for _, id := range leaving {
+			e.recordHistory(r, id, "deleted", ordered{})
 		}
 		if done > 0 && force {
 			e.say("danger", e.app.t("bulk_toast_force_deleted", "n", strconv.FormatInt(done, 10)))
@@ -106,8 +113,15 @@ func (e *engine) runAction(r *web.Request, name string, ids []any) (ok bool, rem
 		}
 		if soft {
 			where := allOf(e.reachIDs(remaining), inTrash)
+			returning, err := e.historyIDs(r, where)
+			if err != nil {
+				return false, nil, err
+			}
 			if _, err := execute(r, frag("update "+table+` set "deleted_at" = null where `+where.sql, where.args...)); err != nil {
 				return false, nil, failed("restoring records of "+e.cfg.table, err)
+			}
+			for _, id := range returning {
+				e.recordHistory(r, id, "restored", ordered{})
 			}
 		}
 		e.say("success", e.app.t("bulk_toast_restored", "n", strconv.Itoa(len(remaining))))
@@ -163,7 +177,7 @@ func (e *engine) blockedRows(r *web.Request, ids []string) (blocked []string, re
 	if err != nil {
 		return nil, "", err
 	}
-	h := &HookContext{Request: r, Screen: e.screen.key, Table: e.cfg.table}
+	h := e.hookContext(r)
 	for _, row := range rows {
 		if refusal := e.screen.hooks.deletionRefusal(h, row); refusal != "" {
 			blocked = append(blocked, scalarText(row["id"]))
@@ -171,4 +185,13 @@ func (e *engine) blockedRows(r *web.Request, ids []string) (blocked []string, re
 		}
 	}
 	return blocked, reason, nil
+}
+
+// historyIDs are the records a bulk action is about to change, when the table
+// has a history.
+func (e *engine) historyIDs(ctx context.Context, where fragment) ([]any, error) {
+	if !e.app.screens.recordsHistory(e.cfg.table) {
+		return nil, nil
+	}
+	return idsOf(selectRecords(ctx, frag("select "+e.name("id")+` as "id" from `+quote(e.cfg.table)+" where "+where.sql, where.args...)))
 }

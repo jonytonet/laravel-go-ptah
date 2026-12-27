@@ -48,14 +48,23 @@ func (e *engine) reachID(id string) (fragment, bool) {
 // record reads a record that is not in the trash, without the columns this
 // person cannot see; nil when the screen does not reach it.
 func (e *engine) record(ctx context.Context, id string) (Record, error) {
-	where, ok := e.reachID(id)
+	return e.recordBy(ctx, "id", id)
+}
+
+func (e *engine) recordBy(ctx context.Context, field, text string) (Record, error) {
+	column := e.cfg.tableColumn(field)
+	if column == nil || text == "" {
+		return nil, nil
+	}
+	value, ok := bind(column.dataType, text)
 	if !ok {
 		return nil, nil
 	}
+	where := allOf(append(e.reach(), compare(e.name(field), column.dataType, "=", value))...)
 	if e.cfg.softDeletes() {
 		where = allOf(where, frag(e.name("deleted_at")+" is null"))
 	}
-	record, err := firstRecord(ctx, frag("select * from "+quote(e.cfg.table)+" where "+where.sql, where.args...))
+	record, err := firstRecord(ctx, frag("select * from "+quote(e.cfg.table)+" where "+where.sql+" limit 1", where.args...))
 	for _, field := range e.cfg.denied {
 		delete(record, field)
 	}
@@ -320,13 +329,30 @@ func (p *Ptah) duplicateRecord(r *web.Request) *web.Response {
 	return e.respondForm(form, false)
 }
 
-// recordVerb runs what the last part of the path names on one record.
+// recordView and recordVerb run what the last part of the path names on one
+// record.
+func (p *Ptah) recordView(r *web.Request) *web.Response {
+	switch r.PathValue("verb") {
+	case "details":
+		return p.showDetails(r)
+	case "history":
+		return p.showHistory(r)
+	case "attachments":
+		return p.showAttachments(r)
+	}
+	return web.Fail(notFound())
+}
+
 func (p *Ptah) recordVerb(r *web.Request) *web.Response {
 	switch r.PathValue("verb") {
 	case "duplicate":
 		return p.duplicateRecord(r)
 	case "restore":
 		return p.restoreRecord(r)
+	case "move":
+		return p.moveCard(r)
+	case "attachments":
+		return p.attachFiles(r)
 	}
 	return web.Fail(notFound())
 }
@@ -494,34 +520,26 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 		}
 	}
 
-	h := &HookContext{Request: r, Screen: e.screen.key, Table: e.cfg.table}
-	hooks := e.screen.hooks
-	if hooks == nil {
-		hooks = &Hooks{}
+	id, target, wasStored, err := e.put(r, data, current)
+	if !wasStored {
+		discard()
 	}
-	hook, before := "BeforeCreate", hooks.BeforeCreate
-	if editing {
-		hook, before = "BeforeUpdate", nil
-		if hooks.BeforeUpdate != nil {
-			before = func(h *HookContext, data Record) error { return hooks.BeforeUpdate(h, data, current) }
+	if wasStored {
+		for _, c := range touched {
+			path, changed := data[c.field]
+			if old := scalarText(current[c.field]); c.isFile() && changed && old != scalarText(path) {
+				c.forgetFile(r, old)
+			}
 		}
 	}
-	if before != nil {
-		if err := before(h, data); err != nil {
-			discard()
-			return refused(e.hookErrors(h, hook, err))
-		}
-	}
-
-	values, problems := e.typed(data)
-	if len(problems) > 0 {
-		discard()
-		return refused(problems)
-	}
-	e.stamp(&values, !editing)
-	id, err := e.write(r, values, current)
-	if err != nil {
-		discard()
+	var failure *hookFailure
+	var unfit valueProblems
+	switch {
+	case errors.As(err, &failure):
+		return refused(e.hookErrors(e.hookContext(r), failure.hook, failure.err))
+	case errors.As(err, &unfit):
+		return refused(unfit)
+	case err != nil:
 		// A column that cannot be null, and that the screen does not require, is a
 		// field left empty.
 		if c := e.notNullField(err); c != nil {
@@ -529,30 +547,9 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	for _, c := range touched {
-		path, changed := data[c.field]
-		if old := scalarText(current[c.field]); c.isFile() && changed && old != scalarText(path) {
-			c.forgetFile(r, old)
-		}
-	}
-
 	var redirect any
-	hook, after := "AfterCreate", hooks.AfterCreate
-	if editing {
-		hook, after = "AfterUpdate", hooks.AfterUpdate
-	}
-	if after != nil {
-		record, err := e.record(r, scalarText(id))
-		if err != nil {
-			return web.Fail(err)
-		}
-		target, err := after(h, data, record)
-		if err != nil {
-			return refused(e.hookErrors(h, hook, err))
-		}
-		if target != "" && isSafeURL(target) {
-			redirect = target
-		}
+	if target != "" {
+		redirect = target
 	}
 	status := http.StatusCreated
 	if editing {
@@ -675,8 +672,7 @@ func (p *Ptah) deleteRecord(r *web.Request) *web.Response {
 	refuse := func(reason string) *web.Response {
 		return unprocessable(object{"ok": false, "messages": []any{object{"text": reason, "level": "danger"}}})
 	}
-	h := &HookContext{Request: r, Screen: e.screen.key, Table: e.cfg.table}
-	if reason := e.screen.hooks.deletionRefusal(h, record); reason != "" {
+	if reason := e.screen.hooks.deletionRefusal(e.hookContext(r), record); reason != "" {
 		return refuse(reason)
 	}
 	where, _ := e.reachID(scalarText(record["id"]))
@@ -690,6 +686,7 @@ func (p *Ptah) deleteRecord(r *web.Request) *web.Response {
 		slog.WarnContext(r, "ptah: the database refused to delete", "screen", e.screen.key, "id", record["id"], "error", err)
 		return refuse(p.deletionProblem(r, err))
 	}
+	e.recordHistory(r, record["id"], "deleted", ordered{})
 	return respond(object{"ok": true, "messages": []any{object{"text": p.t("toast_deleted"), "level": "success", "undo": undo}}})
 }
 
@@ -720,6 +717,7 @@ func (p *Ptah) restoreRecord(r *web.Request) *web.Response {
 	if restored == 0 {
 		return web.Fail(notFound())
 	}
+	e.recordHistory(r, r.PathValue("id"), "restored", ordered{})
 	return respond(object{"ok": true, "messages": []any{object{"text": p.t("toast_restored"), "level": "success"}}})
 }
 

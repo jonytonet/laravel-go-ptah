@@ -198,15 +198,11 @@ func fixedFilters(raw any) []filter {
 func (e *engine) lookupScope(ctx context.Context, table string, c *column) ([]fragment, error) {
 	cat := e.scope.catalog
 	inTable := func(column string) string { return quote(table + "." + column) }
-	var where []fragment
-	if e.company != 0 {
-		company := firstFilled(textAt(e.cfg.raw, "companyField"), "company_id")
-		if ok, err := cat.has(ctx, table, company); err != nil {
-			return nil, err
-		} else if ok && isPlain(company) {
-			where = append(where, frag(inTable(company)+" = ? or "+inTable(company)+" is null", e.company))
-		}
+	company, err := e.lookupCompany(ctx, table)
+	if err != nil {
+		return nil, err
 	}
+	where := []fragment{company}
 	for _, f := range fixedFilters(c.raw["colsSDFilters"]) {
 		kind, err := cat.columnType(ctx, table, f.column)
 		if err != nil {
@@ -222,6 +218,20 @@ func (e *engine) lookupScope(ctx context.Context, table string, c *column) ([]fr
 		where = append(where, condition)
 	}
 	return where, nil
+}
+
+// lookupCompany keeps the rows of the active company, or of none; empty when
+// the table has no company.
+func (e *engine) lookupCompany(ctx context.Context, table string) (fragment, error) {
+	column := firstFilled(textAt(e.cfg.raw, "companyField"), "company_id")
+	if e.company == 0 || !isPlain(column) {
+		return fragment{}, nil
+	}
+	if ok, err := e.scope.catalog.has(ctx, table, column); !ok || err != nil {
+		return fragment{}, err
+	}
+	name := quote(table + "." + column)
+	return frag(name+" = ? or "+name+" is null", e.company), nil
 }
 
 // lookup lists the options of a searchdropdown. given are the values of the

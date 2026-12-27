@@ -85,7 +85,7 @@ func newApp(t testing.TB, p *ptah.Ptah) *laraveltest.Client {
 		}}},
 	}, laraveltest.Env(map[string]string{
 		"APP_ENV": "testing", "SESSION_DRIVER": "memory", "CACHE_STORE": "memory", "QUEUE_CONNECTION": "sync", "PTAH_LOCALE": "en",
-	}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public"))
+	}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public", "local"))
 	run(t, client, rows)
 	configure(t, client, "orders", "", ordersConfig)
 	return client
@@ -164,4 +164,12 @@ type denyGate struct{ denied ptah.Action }
 
 func (g denyGate) Allows(_ *web.Request, _ string, action ptah.Action) (bool, error) {
 	return action != g.denied, nil
+}
+
+func decode(body string) any {
+	var out any
+	if json.Unmarshal([]byte(body), &out) != nil {
+		return map[string]any{}
+	}
+	return out
 }

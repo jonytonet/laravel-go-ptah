@@ -38,7 +38,7 @@ func (e *engine) schema() object {
 		"export":      object{"enabled": exporting, "formats": e.cfg.exportFormats()},
 		"trash":       e.cfg.allows("restore") && e.cfg.softDeletes(),
 		"defaults":    object{"sort": e.sort, "direction": e.direction, "per_page": e.pageSize()},
-		"preferences": e.preferences(), "features": e.features(), "broadcast": nil,
+		"preferences": e.preferences(), "features": e.features(), "broadcast": e.listener(),
 	}
 }
 
@@ -65,8 +65,8 @@ func optionList(options []option) any {
 func (e *engine) features() object {
 	copyCell, set := asMap(e.cfg.raw["uiPreferences"])["copyCell"]
 	return object{
-		"history": false, "attachments": false, "attachmentsWrite": false, "import": false, "kanban": false, "calendar": false,
-		"formDraft": false, "masterDetail": false, "quickDates": true, "advancedSearch": true,
+		"history": e.historyEnabled(), "attachments": e.attachmentsEnabled(), "attachmentsWrite": e.attachmentsWritable(), "import": e.importEnabled(),
+		"kanban": e.kanbanEnabled(), "calendar": e.calendarEnabled(), "formDraft": e.draftEnabled(), "masterDetail": !phpEmpty(e.cfg.raw["masterDetail"]), "quickDates": true, "advancedSearch": true,
 		"responsiveCards": e.app.cfg.ResponsiveCards, "copyCell": !set || !phpEmpty(copyCell), "undoDelete": e.cfg.softDeletes(),
 		"filterModal": e.app.cfg.FilterPanel == "modal", "rowActionsMerged": e.app.cfg.RowActions != "columns",
 	}

@@ -77,14 +77,8 @@ func (p *Ptah) uploadProblem(c *column, file *web.Upload) string {
 		return p.t("image_error_mime")
 	}
 	allowed := c.uploadTypes()
-	extension := strings.ToLower(strings.TrimPrefix(file.Extension(), "."))
-	if extension == "" {
-		extension = strings.ToLower(file.Name[strings.LastIndexByte(file.Name, '.')+1:])
-	}
-	same := func(name string) bool {
-		return strings.Replace(name, "jpeg", "jpg", 1) == strings.Replace(extension, "jpeg", "jpg", 1)
-	}
-	if len(allowed) > 0 && !slices.ContainsFunc(allowed, same) {
+	extension := realExtension(file)
+	if len(allowed) > 0 && !slices.ContainsFunc(allowed, func(name string) bool { return sameExtension(name, extension) }) {
 		return p.t("image_error_type", "types", strings.Join(allowed, ", "))
 	}
 	return ""
