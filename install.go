@@ -332,7 +332,7 @@ func withDependency(text, name, version string) (string, error) {
 }
 
 func (p *project) dependencies(ctx context.Context, stack, uiPath string, skipNPM bool) error {
-	wanted := [][2]string{{kitPackage, "^0.2.0"}}
+	wanted := [][2]string{{kitPackage, "^0.2.1"}}
 	if uiPath != "" {
 		wanted[0][1] = "file:" + strings.ReplaceAll(uiPath, `\`, "/")
 	}
