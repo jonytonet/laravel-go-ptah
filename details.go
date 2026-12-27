@@ -1,6 +1,7 @@
 package ptah
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -53,7 +54,7 @@ func (cfg *screenConfig) detail(index int) (detail, bool) {
 }
 
 // screen finds a registered screen, or builds a detail screen; nil for none.
-func (p *Ptah) screen(r *web.Request, key string) (*Screen, error) {
+func (p *Ptah) screen(ctx context.Context, key string, openParent func(key string) (*engine, error)) (*Screen, error) {
 	if s := p.screens.find(key); s != nil {
 		return s, nil
 	}
@@ -61,22 +62,22 @@ func (p *Ptah) screen(r *web.Request, key string) (*Screen, error) {
 	if !ok {
 		return nil, nil
 	}
-	parent, err := p.prepareScreen(r, parentKey, Read, "")
-	if err != nil {
+	parent, err := openParent(parentKey)
+	if parent == nil || err != nil {
 		return nil, err
 	}
 	d, ok := parent.cfg.detail(index)
 	if !ok {
 		return nil, nil
 	}
-	if ok, err := parent.reaches(r, id); !ok || err != nil {
+	if ok, err := parent.reaches(ctx, id); !ok || err != nil {
 		return nil, err
 	}
-	table, err := parent.scope.catalog.tableOf(r, d.table)
+	table, err := parent.scope.catalog.tableOf(ctx, d.table)
 	if table == "" || err != nil {
 		return nil, err
 	}
-	if ok, err := parent.scope.catalog.has(r, table, d.foreignKey); !ok || err != nil {
+	if ok, err := parent.scope.catalog.has(ctx, table, d.foreignKey); !ok || err != nil {
 		return nil, err
 	}
 
@@ -93,7 +94,7 @@ func (p *Ptah) screen(r *web.Request, key string) (*Screen, error) {
 
 // reaches reports whether the screen has the record; in the trash too, when
 // the screen shows the trash.
-func (e *engine) reaches(r *web.Request, id string) (bool, error) {
+func (e *engine) reaches(ctx context.Context, id string) (bool, error) {
 	where, ok := e.reachID(id)
 	if !ok {
 		return false, nil
@@ -101,7 +102,7 @@ func (e *engine) reaches(r *web.Request, id string) (bool, error) {
 	if e.cfg.softDeletes() && !e.cfg.allows("restore") {
 		where = allOf(where, frag(e.name("deleted_at")+" is null"))
 	}
-	found, err := firstRecord(r, frag("select 1 as found from "+quote(e.cfg.table)+" where "+where.sql+" limit 1", where.args...))
+	found, err := firstRecord(ctx, frag("select 1 as found from "+quote(e.cfg.table)+" where "+where.sql+" limit 1", where.args...))
 	return found != nil, err
 }
 

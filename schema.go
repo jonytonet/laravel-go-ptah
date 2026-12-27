@@ -26,7 +26,7 @@ func (e *engine) schema() object {
 		name := textAt(action, "action")
 		bulk = append(bulk, object{"action": name, "label": firstFilled(textAt(action, "label"), name), "icon": icon, "confirm": action["confirm"]})
 	}
-	exporting := e.perms.export && !phpEmpty(at(e.cfg.raw, "exportConfig", "enabled"))
+	exporting := e.exportEnabled()
 	return object{
 		"title": e.cfg.title, "titleSingular": e.cfg.titleSingular, "key": "id", "columns": columns,
 		"form": e.app.formFields(e.cfg), "filters": filters,
@@ -35,7 +35,7 @@ func (e *engine) schema() object {
 			"canRestore": e.perms.restore, "canExport": e.perms.export,
 		},
 		"bulkActions": bulk, "selectable": e.perms.delete || len(bulk) > 0,
-		"export":      object{"enabled": exporting, "formats": e.cfg.exportFormats()},
+		"export":      object{"enabled": exporting, "formats": listOf(e.cfg.exportFormats())},
 		"trash":       e.cfg.allows("restore") && e.cfg.softDeletes(),
 		"defaults":    object{"sort": e.sort, "direction": e.direction, "per_page": e.pageSize()},
 		"preferences": e.preferences(), "features": e.features(), "broadcast": e.listener(),
@@ -72,7 +72,7 @@ func (e *engine) features() object {
 	}
 }
 
-func (cfg *screenConfig) exportFormats() []any {
+func (cfg *screenConfig) exportFormats() []string {
 	wanted := []string{"excel"}
 	switch x := at(cfg.raw, "exportConfig", "formats").(type) {
 	case []any:
@@ -83,7 +83,7 @@ func (cfg *screenConfig) exportFormats() []any {
 	case string:
 		wanted = strings.FieldsFunc(x, func(r rune) bool { return r == ',' || r == ' ' })
 	}
-	out := []any{}
+	var out []string
 	for _, format := range []string{"excel", "pdf"} {
 		if slices.Contains(wanted, format) {
 			out = append(out, format)

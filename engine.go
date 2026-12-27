@@ -108,11 +108,17 @@ func (p *Ptah) prepareScreen(r *web.Request, key string, action Action, intent s
 // load reads the config of a screen without asking the gate; nil when the
 // screen, or its table, does not exist.
 func (p *Ptah) load(r *web.Request, key string) (*engine, error) {
-	s, err := p.screen(r, key)
+	return p.loadFor(r, key, auth.ID(r), func(parent string) (*engine, error) { return p.prepareScreen(r, parent, Read, "") })
+}
+
+// loadFor is load for a user, with openParent for the parent of a detail
+// screen.
+func (p *Ptah) loadFor(ctx context.Context, key, user string, openParent func(key string) (*engine, error)) (*engine, error) {
+	s, err := p.screen(ctx, key, openParent)
 	if s == nil || err != nil {
 		return nil, err
 	}
-	cfg, err := loadConfig(r, p.screens, s)
+	cfg, err := loadConfig(ctx, p.screens, s)
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
@@ -120,7 +126,7 @@ func (p *Ptah) load(r *web.Request, key string) (*engine, error) {
 		return nil, nil
 	}
 	return &engine{
-		app: p, screen: s, cfg: cfg, user: auth.ID(r), preferencesKey: preferencesKey(s.table), abilities: map[string]bool{},
+		app: p, screen: s, cfg: cfg, user: user, preferencesKey: preferencesKey(s.table), abilities: map[string]bool{},
 		scope: scope{table: s.table, catalog: newCatalog(s.table, cfg.columns), relations: cfg.raw["relations"]},
 	}, nil
 }
@@ -134,7 +140,11 @@ func (p *Ptah) forbidden() error {
 // open prepares the listing. restore keeps the search, the filters, and the
 // page saved last.
 func (p *Ptah) open(r *web.Request, restore bool) (*engine, error) {
-	e, err := p.prepare(r, Read, "")
+	return p.openScreen(r, r.PathValue("screen"), restore)
+}
+
+func (p *Ptah) openScreen(r *web.Request, key string, restore bool) (*engine, error) {
+	e, err := p.prepareScreen(r, key, Read, "")
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +155,19 @@ func (p *Ptah) open(r *web.Request, restore bool) (*engine, error) {
 		return nil, err
 	}
 	return e, nil
+}
+
+// openForOwner prepares the listing outside a request, for a job that finishes
+// what a person asked for. The gates need the request: they answered when the
+// person asked, and answer again when the person downloads the result. nil when
+// the screen no longer exists.
+func (p *Ptah) openForOwner(ctx context.Context, key, user string) (*engine, error) {
+	e, err := p.loadFor(ctx, key, user, func(parent string) (*engine, error) { return p.openForOwner(ctx, parent, user) })
+	if e == nil || err != nil {
+		return nil, err
+	}
+	e.perms.export = true
+	return e, e.start(ctx, false)
 }
 
 // readAbilities asks the gate once for every ability the config names.

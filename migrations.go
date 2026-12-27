@@ -34,46 +34,64 @@ var migrations = []db.Migration{
 			table.Index("group")
 		})
 	}},
+	{Name: "2026_12_04_000000_create_ptah_exports_table", Run: func(ctx context.Context) error {
+		if exists, err := schema.HasTable(ctx, "ptah_exports"); exists || err != nil {
+			return err
+		}
+		return schema.Create(ctx, "ptah_exports", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("user_id").Index()
+			table.BigInteger("company_id").Nullable()
+			table.String("model")
+			table.String("route").Default("")
+			table.String("format")
+			table.String("status").Default("queued")
+			table.String("file_disk").Nullable()
+			table.String("file_path").Nullable()
+			table.Integer("rows").Nullable()
+			table.JSON("payload")
+			table.Text("error").Nullable()
+			table.Timestamp("expires_at").Nullable().Index()
+			table.Timestamps()
+			table.Index("user_id", "status")
+		})
+	}},
+	{Name: "2026_12_05_000001_create_ptah_record_history_table", Run: func(ctx context.Context) error {
+		if exists, err := schema.HasTable(ctx, "ptah_record_history"); exists || err != nil {
+			return err
+		}
+		return schema.Create(ctx, "ptah_record_history", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("subject_type").Length(191)
+			table.String("subject_id").Length(64)
+			table.String("event").Length(20)
+			table.JSON("changes").Nullable()
+			table.BigInteger("user_id").Nullable()
+			table.String("user_guard").Length(40).Nullable()
+			table.BigInteger("company_id").Nullable()
+			table.Timestamp("created_at").Nullable()
+			table.Index("subject_type", "subject_id", "id")
+		})
+	}},
+	{Name: "2026_12_05_000002_create_ptah_attachments_table", Run: func(ctx context.Context) error {
+		if exists, err := schema.HasTable(ctx, "ptah_attachments"); exists || err != nil {
+			return err
+		}
+		return schema.Create(ctx, "ptah_attachments", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("subject_type").Length(191)
+			table.String("subject_id").Length(64)
+			table.String("disk").Length(40)
+			table.String("path").Length(500)
+			table.String("original_name")
+			table.String("mime").Length(150).Nullable()
+			table.BigInteger("size").Default(0)
+			table.BigInteger("user_id").Nullable()
+			table.String("user_guard").Length(40).Nullable()
+			table.BigInteger("company_id").Nullable()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.Index("subject_type", "subject_id")
+		})
+	}},
 }
-
-// The history and the attachments only have tables in an application with a
-// screen that uses them.
-var historyMigration = db.Migration{Name: "2026_12_05_000001_create_ptah_record_history_table", Run: func(ctx context.Context) error {
-	if exists, err := schema.HasTable(ctx, "ptah_record_history"); exists || err != nil {
-		return err
-	}
-	return schema.Create(ctx, "ptah_record_history", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("subject_type").Length(191)
-		table.String("subject_id").Length(64)
-		table.String("event").Length(20)
-		table.JSON("changes").Nullable()
-		table.BigInteger("user_id").Nullable()
-		table.String("user_guard").Length(40).Nullable()
-		table.BigInteger("company_id").Nullable()
-		table.Timestamp("created_at").Nullable()
-		table.Index("subject_type", "subject_id", "id")
-	})
-}}
-
-var attachmentsMigration = db.Migration{Name: "2026_12_05_000002_create_ptah_attachments_table", Run: func(ctx context.Context) error {
-	if exists, err := schema.HasTable(ctx, "ptah_attachments"); exists || err != nil {
-		return err
-	}
-	return schema.Create(ctx, "ptah_attachments", func(table *schema.Blueprint) {
-		table.ID()
-		table.String("subject_type").Length(191)
-		table.String("subject_id").Length(64)
-		table.String("disk").Length(40)
-		table.String("path").Length(500)
-		table.String("original_name")
-		table.String("mime").Length(150).Nullable()
-		table.BigInteger("size").Default(0)
-		table.BigInteger("user_id").Nullable()
-		table.String("user_guard").Length(40).Nullable()
-		table.BigInteger("company_id").Nullable()
-		table.Timestamps()
-		table.SoftDeletes()
-		table.Index("subject_type", "subject_id")
-	})
-}}

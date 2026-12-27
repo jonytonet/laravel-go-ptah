@@ -17,11 +17,13 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+	"go.laravel.com/schedule"
 	"go.laravel.com/web"
 )
 
@@ -50,6 +52,14 @@ type Config struct {
 	// AttachmentTypes are the extensions accepted, separated by commas.
 	// PTAH_ATTACHMENTS_MIMES sets it.
 	AttachmentTypes string
+	// ExportDisk, ExportPath, and ExportTTL are where a queued export stays, and
+	// for how long. PTAH_EXPORT_DISK, PTAH_EXPORT_PATH, and
+	// PTAH_EXPORT_TTL_HOURS set them.
+	ExportDisk, ExportPath string
+	ExportTTL              time.Duration
+	// ExportMaxRows limits a queued export; zero for no limit.
+	// PTAH_EXPORT_ASYNC_MAX_ROWS sets it.
+	ExportMaxRows int64
 }
 
 // Ptah is the package. Configure it with its methods, then list it in
@@ -130,6 +140,10 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		AttachmentDisk:  env.String("PTAH_ATTACHMENTS_DISK", "local"),
 		AttachmentMaxKB: int64(env.Int("PTAH_ATTACHMENTS_MAX_KB", 10240)),
 		AttachmentTypes: env.String("PTAH_ATTACHMENTS_MIMES", defaultAttachments),
+		ExportDisk:      env.String("PTAH_EXPORT_DISK", "local"),
+		ExportPath:      env.String("PTAH_EXPORT_PATH", "ptah-exports"),
+		ExportTTL:       time.Duration(max(env.Int("PTAH_EXPORT_TTL_HOURS", 48), 0)) * time.Hour,
+		ExportMaxRows:   int64(max(env.Int("PTAH_EXPORT_ASYNC_MAX_ROWS", 0), 0)),
 	}
 	for _, change := range p.configure {
 		change(&p.cfg)
@@ -146,13 +160,10 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 
 	app.Services(p)
 	app.Migrations(migrations...)
-	if p.screens.first(func(s *Screen) bool { return s.history }) != nil {
-		app.Migrations(historyMigration)
-	}
-	if p.screens.first(func(s *Screen) bool { return s.attachments }) != nil {
-		app.Migrations(attachmentsMigration)
-	}
 	app.Channels(p.channels)
+	app.Jobs(generateExport{})
+	app.Commands(&pruneExports{})
+	app.Schedule(func(_ context.Context, s *schedule.Schedule) { s.Command("ptah:export-prune").Hourly() })
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(p.routes)
 	})
@@ -162,6 +173,11 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 func servicesOf(ctx context.Context) *Ptah { return laravel.ServicesOf[*Ptah](ctx) }
 
 func (p *Ptah) routes(route *routing.Router) {
+	route.Get("/ptah/export/download/{token}", p.downloadExport)
+	route.Get("/ptah/print/{token}", p.printListing)
+	route.Get("/ptah/export/file/{export}", p.downloadQueuedExport)
+	route.Get("/ptah/api/exports", p.showExports)
+	route.Delete("/ptah/api/exports/{export}", p.removeExport)
 	// The path of ptah PHP, which is the default of the client.
 	route.Prefix("/ptah/api/crud/{screen}").Group(func(route *routing.Router) {
 		route.Get("/schema", p.showSchema)
@@ -189,6 +205,7 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Post("/import/preview", p.previewImport)
 		route.Post("/import/run", p.runImport)
 		route.Delete("/import/{token}", p.discardImport)
+		route.Post("/export", p.startExport)
 		route.Get("/create", p.newRecord)
 		route.Get("/", p.index)
 		route.Post("/", p.createRecord)

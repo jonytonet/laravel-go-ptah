@@ -136,7 +136,7 @@ func (e *engine) runAction(r *web.Request, name string, ids []any) (ok bool, rem
 		if soft {
 			where = allOf(where, alive)
 		}
-		reached, err := idsOf(selectRecords(r, frag("select "+e.name("id")+` as "id" from `+table+" where "+where.sql, where.args...)))
+		reached, err := idsOf(selectRecords(r, frag("select "+e.name("id")+` as "id" from `+table+" where "+where.sql+" order by 1", where.args...)))
 		if err != nil || len(reached) == 0 {
 			return false, remaining, err
 		}

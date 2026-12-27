@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
@@ -71,7 +72,7 @@ const ordersConfig = `{
 	"bulkActions": [{"action": "bill", "method": "App\\Orders@now", "label": "Bill"}]
 }`
 
-func newApp(t testing.TB, p *ptah.Ptah) *laraveltest.Client {
+func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{postgres.Driver},
@@ -80,12 +81,14 @@ func newApp(t testing.TB, p *ptah.Ptah) *laraveltest.Client {
 			m.Web.Append(auth.Session[user]{})
 		},
 		Migrations: []db.Migration{{Name: "2026_01_01_000000_shop", Run: func(ctx context.Context) error {
-			_, err := db.From(ctx).ExecContext(ctx, shop)
-			return err
+			if _, err := db.From(ctx).ExecContext(ctx, shop); err != nil {
+				return err
+			}
+			return queue.CreateTables(ctx)
 		}}},
-	}, laraveltest.Env(map[string]string{
+	}, append([]laraveltest.Option{laraveltest.Env(map[string]string{
 		"APP_ENV": "testing", "SESSION_DRIVER": "memory", "CACHE_STORE": "memory", "QUEUE_CONNECTION": "sync", "PTAH_LOCALE": "en",
-	}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public", "local"))
+	}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public", "local")}, with...)...)
 	run(t, client, rows)
 	configure(t, client, "orders", "", ordersConfig)
 	return client
