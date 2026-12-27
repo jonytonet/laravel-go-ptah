@@ -141,12 +141,7 @@ func checkConfig(config map[string]any, hasTable func(name string) (bool, error)
 	}
 	for i, item := range itemsOf(config["styles"]) {
 		rule := asMap(item)
-		condition := any("==")
-		if v, ok := firstPresent(rule, "condition", "colsOperator"); ok {
-			condition = v
-		}
-		if firstTruthy(rule, "field", "colsNomeFisico", "styleField") == "" || firstTruthy(rule, "style", "colsCss") == "" ||
-			!slices.Contains(configConditions, conditionNamed(scalarText(condition))) {
+		if styleRule(rule) == nil {
 			field, _ := firstPresent(rule, "field", "colsNomeFisico")
 			given, _ := firstPresent(rule, "condition", "colsOperator")
 			return invalidOption("styles", fmt.Sprintf("$.styles[%d]", i), scalarText(field), given, configConditions, "style condition"), nil
@@ -319,11 +314,113 @@ func saveConfig(ctx context.Context, table, route string, config map[string]any)
 	if problem != nil {
 		return problem
 	}
-	_, err = execute(ctx, frag(`insert into crud_configs (model, route, config, created_at, updated_at)
+	return writeConfig(ctx, table, route, config)
+}
+
+// writeConfig writes a config that was already checked.
+func writeConfig(ctx context.Context, table, route string, config map[string]any) error {
+	keepOptionOrder(config)
+	_, err := execute(ctx, frag(`insert into crud_configs (model, route, config, created_at, updated_at)
 		values (?, ?, ?::jsonb, current_timestamp, current_timestamp)
 		on conflict (model, route) do update set config = excluded.config, updated_at = excluded.updated_at`, table, route, string(encodeJSON(config))))
 	if err != nil {
 		return failed("saving the config of "+strconv.Quote(table), err)
 	}
 	return nil
+}
+
+// rewriteConfig changes a config that is stored already.
+func rewriteConfig(ctx context.Context, id int64, config map[string]any) error {
+	keepOptionOrder(config)
+	_, err := execute(ctx, frag("update crud_configs set config = ?::jsonb, updated_at = current_timestamp where id = ?", string(encodeJSON(config)), id))
+	if err != nil {
+		return failed("rewriting a config", err)
+	}
+	return nil
+}
+
+// keepOptionOrder writes the order of the options of each select beside them:
+// jsonb sorts the keys of an object.
+func keepOptionOrder(config map[string]any) {
+	for _, section := range []string{"cols", "customFilters"} {
+		for _, item := range asList(config[section]) {
+			entry := asMap(item)
+			options := asMap(entry["colsSelect"])
+			if len(options) < 2 || entry["colsSelectOrder"] != nil {
+				continue
+			}
+			order := []any{}
+			for _, o := range selectOptions(options, optionOrder(entry)) {
+				order = append(order, o.value)
+			}
+			entry["colsSelectOrder"] = order
+		}
+	}
+}
+
+// storedConfig is a row of crud_configs.
+type storedConfig struct {
+	id           int64
+	table, route string
+	config       map[string]any
+}
+
+// label names the config in the output of the commands.
+func (s *storedConfig) label() string {
+	if s.route == "" {
+		return s.table
+	}
+	return s.table + " @" + s.route
+}
+
+func storedConfigs(ctx context.Context) ([]storedConfig, error) {
+	rows, err := selectRecords(ctx, frag("select id, model, route, config from crud_configs order by model, route"))
+	if err != nil {
+		return nil, failed("reading the configs", err)
+	}
+	out := make([]storedConfig, len(rows))
+	for i, row := range rows {
+		id, _ := intOf(row["id"])
+		out[i] = storedConfig{id: id, table: textAt(row, "model"), route: textAt(row, "route"), config: asMap(row["config"])}
+	}
+	return out, nil
+}
+
+// tableOfModel is order_items for OrderItem or App\Models\OrderItem.
+func tableOfModel(model string) string { return plural(snake(shortClass(model))) }
+
+func shortClass(name string) string {
+	name = strings.Trim(strings.TrimSpace(name), `\/`)
+	return name[strings.LastIndexAny(name, `\/`)+1:]
+}
+
+// resolveTable finds the table someone means by the key of a screen, a table,
+// or the model of a config of ptah PHP; empty when there is none.
+func (p *Ptah) resolveTable(ctx context.Context, c *catalog, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", nil
+	}
+	if s := p.screens.find(name); s != nil {
+		return s.table, nil
+	}
+	if exists, err := c.hasTable(ctx, name); err != nil || exists {
+		return name, err
+	}
+	stored, err := storedConfigs(ctx)
+	if err != nil {
+		return "", err
+	}
+	var candidates []string
+	for _, s := range stored {
+		if crud := textAt(s.config, "crud"); crud != "" && shortClass(crud) == shortClass(name) {
+			candidates = append(candidates, s.table)
+		}
+	}
+	for _, table := range append(candidates, tableOfModel(name)) {
+		if exists, err := c.hasTable(ctx, table); err != nil || exists {
+			return table, err
+		}
+	}
+	return "", nil
 }
