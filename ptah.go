@@ -209,6 +209,7 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		m.Web.Append(web.MiddlewareFunc(trackRequest), web.MiddlewareFunc(shareDocument))
 	})
 	app.Commands(&pruneExports{})
+	app.Commands(configCommands()...)
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) { s.Command("ptah:export-prune").Hourly() })
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		if p.accounts != nil {
