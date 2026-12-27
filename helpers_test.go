@@ -85,7 +85,7 @@ func newApp(t testing.TB, p *ptah.Ptah) *laraveltest.Client {
 		}}},
 	}, laraveltest.Env(map[string]string{
 		"APP_ENV": "testing", "SESSION_DRIVER": "memory", "CACHE_STORE": "memory", "QUEUE_CONNECTION": "sync", "PTAH_LOCALE": "en",
-	}), laraveltest.RefreshDatabase)
+	}), laraveltest.RefreshDatabase, laraveltest.FakeDisk("public"))
 	run(t, client, rows)
 	configure(t, client, "orders", "", ordersConfig)
 	return client
