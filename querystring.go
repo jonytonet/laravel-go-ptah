@@ -2,6 +2,7 @@ package ptah
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -120,4 +121,18 @@ func listify(v any) any {
 		list[i] = item
 	}
 	return list
+}
+
+// queryOrder returns the first keys inside name, as in f[status], in the order
+// the query string has them. parseQuery returns a map, which has no order.
+func queryOrder(query, name string) []string {
+	var out []string
+	for pair := range strings.SplitSeq(query, "&") {
+		key, _, _ := strings.Cut(pair, "=")
+		base, path, ok := splitQueryKey(unescapeQuery(key))
+		if ok && base == name && len(path) > 0 && !slices.Contains(out, path[0]) {
+			out = append(out, path[0])
+		}
+	}
+	return out
 }

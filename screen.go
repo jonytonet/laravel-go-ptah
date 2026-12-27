@@ -24,6 +24,8 @@ type Screen struct {
 	hidden              []string
 	passwordWithoutHash []string
 	locked              []lockedFilter
+	gate                Gate
+	hooks               *Hooks
 }
 
 // lockedFilter is a column = value in every query and every write. Only the
@@ -73,6 +75,12 @@ func (s *Screen) PasswordWithoutHash(field string) *Screen {
 	s.passwordWithoutHash = append(s.passwordWithoutHash, field)
 	return s
 }
+
+// Gate sets who may do what in this screen, instead of the gate of the package.
+func (s *Screen) Gate(gate Gate) *Screen { s.gate = gate; return s }
+
+// Hooks sets the functions that run around the writes of the screen.
+func (s *Screen) Hooks(hooks Hooks) *Screen { s.hooks = &hooks; return s }
 
 func (s *Screen) route() string {
 	if s.configRoute != nil {

@@ -1,0 +1,166 @@
+// Package ptah adds configurable CRUD screens to a Laravel for Go application:
+// a listing with filters, totals, and preferences per user, and a form, all
+// described by a JSON config in the database. It speaks the same HTTP contract
+// as ptah for Laravel PHP, and its pages use @ptah-ui/kit.
+//
+// Install it in bootstrap/app.go:
+//
+//	Packages: []laravel.Package{
+//		ptah.New().Screens(
+//			ptah.NewScreen("products", "products").Page("/products").Icon("bx bx-cube"),
+//		),
+//	},
+package ptah
+
+import (
+	"log/slog"
+	"strings"
+	"sync"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+)
+
+// Config is the settings of the package. New reads them from the environment.
+type Config struct {
+	// Locale is the language of the texts: pt_BR or en. PTAH_LOCALE sets it.
+	Locale string
+	// ResponsiveCards turns a table into cards on a narrow screen.
+	// PTAH_CRUD_RESPONSIVE_CARDS sets it.
+	ResponsiveCards bool
+	// FilterPanel is accordion or modal. PTAH_CRUD_FILTER_PANEL sets it.
+	FilterPanel string
+	// RowActions is merged or columns. PTAH_CRUD_ROW_ACTIONS sets it.
+	RowActions string
+	// MaskPresets are the mask presets that are on, such as br.
+	// PTAH_MASK_PRESETS sets them, separated by commas.
+	MaskPresets []string
+}
+
+// Ptah is the package. Configure it with its methods, then list it in
+// laravel.Options.Packages.
+type Ptah struct {
+	configure   []func(cfg *Config)
+	cfg         Config
+	locale      string
+	presets     []string
+	screens     screens
+	gate        Gate
+	masks       map[string]Mask
+	cellMethods map[string]CellMethod
+	visibility  map[string]ActionVisibility
+	lookups     map[string]LookupSource
+	bulk        map[string]BulkHandler
+	warned      sync.Map
+}
+
+// New returns the package. Each configure function changes the settings read
+// from the environment.
+func New(configure ...func(cfg *Config)) *Ptah {
+	return &Ptah{
+		configure: configure, masks: map[string]Mask{}, cellMethods: map[string]CellMethod{},
+		visibility: map[string]ActionVisibility{}, lookups: map[string]LookupSource{}, bulk: map[string]BulkHandler{},
+	}
+}
+
+// Screens registers screens. A screen that is not registered does not exist
+// for the API.
+func (p *Ptah) Screens(list ...*Screen) *Ptah { p.screens = append(p.screens, list...); return p }
+
+// Gate sets who may do what, on every screen without a gate of its own.
+func (p *Ptah) Gate(gate Gate) *Ptah { p.gate = gate; return p }
+
+// Mask defines an input mask, or replaces one of a preset.
+func (p *Ptah) Mask(name string, mask Mask) *Ptah {
+	p.masks[strings.ToLower(strings.TrimSpace(name))] = mask
+	return p
+}
+
+// CellMethod registers the function a colsMetodoCustom names, such as
+// CellFormatter\dateTime.
+func (p *Ptah) CellMethod(name string, method CellMethod) *Ptah {
+	p.cellMethods[methodName(name)] = method
+	return p
+}
+
+// ActionVisibility registers the function an actionVisibleWhen names.
+func (p *Ptah) ActionVisibility(name string, check ActionVisibility) *Ptah {
+	p.visibility[visibilityName(name)] = check
+	return p
+}
+
+// LookupSource registers the options of a searchdropdown in service mode.
+func (p *Ptah) LookupSource(name string, source LookupSource) *Ptah {
+	p.lookups[name] = source
+	return p
+}
+
+// BulkHandler registers the function a bulk action names before the @ of its
+// method.
+func (p *Ptah) BulkHandler(name string, handler BulkHandler) *Ptah {
+	p.bulk[name] = handler
+	return p
+}
+
+// Register installs the package in an application.
+func (p *Ptah) Register(app *laravel.Registrar) error {
+	env := app.Env()
+	p.cfg = Config{
+		Locale:          env.String("PTAH_LOCALE", "pt_BR"),
+		ResponsiveCards: env.Bool("PTAH_CRUD_RESPONSIVE_CARDS", true),
+		FilterPanel:     env.String("PTAH_CRUD_FILTER_PANEL", "accordion"),
+		RowActions:      env.String("PTAH_CRUD_ROW_ACTIONS", "merged"),
+		MaskPresets:     strings.Split(env.String("PTAH_MASK_PRESETS", ""), ","),
+	}
+	for _, change := range p.configure {
+		change(&p.cfg)
+	}
+	p.locale = localeOf(p.cfg.Locale)
+	p.presets = nil
+	for _, name := range p.cfg.MaskPresets {
+		p.presets = append(p.presets, strings.ToLower(strings.TrimSpace(name)))
+	}
+	if err := p.screens.validate(); err != nil {
+		return err
+	}
+
+	app.Services(p)
+	app.Migrations(migrations...)
+	app.Web(func(route *routing.Router, _ *config.Config) {
+		route.Middleware(auth.Authenticate{}).Group(p.routes)
+	})
+	return nil
+}
+
+func (p *Ptah) routes(route *routing.Router) {
+	// The path of ptah PHP, which is the default of the client.
+	route.Prefix("/ptah/api/crud/{screen}").Group(func(route *routing.Router) {
+		route.Get("/schema", p.showSchema)
+		route.Get("/preferences", p.showPreferences)
+		route.Put("/preferences", p.updatePreferences)
+		route.Post("/saved-filters", p.saveFilter)
+		route.Delete("/saved-filters", p.forgetFilter)
+		route.Get("/columns", p.showColumns)
+		route.Post("/columns/reset", p.resetColumns)
+		route.Post("/bulk", p.runBulk)
+		route.Get("/lookup/{field}", p.lookupOptions)
+		route.Post("/lookup/{field}", p.lookupOptions)
+		route.Get("/filters/meta", p.filtersMeta)
+		route.Get("/filters/url", p.filtersURL)
+		route.Post("/filters/by-cell", p.filterByCell)
+		route.Put("/filters/labels", p.filterLabels)
+		route.Get("/", p.index)
+	})
+}
+
+// t is the text of key in the language of the application.
+func (p *Ptah) t(key string, pairs ...string) string { return translate(p.locale, key, pairs...) }
+
+// warnOnce logs a mistake in a config once, not once per row.
+func (p *Ptah) warnOnce(key, message string, args ...any) {
+	if _, seen := p.warned.LoadOrStore(key, true); !seen {
+		slog.Warn(message, args...)
+	}
+}

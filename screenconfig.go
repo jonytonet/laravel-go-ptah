@@ -374,6 +374,10 @@ func selectOptions(raw any, order []any) []option {
 		}
 	}
 
+	if len(items) == 0 {
+		return nil
+	}
+
 	ordered := make([]option, 0, len(items))
 	for _, wanted := range order {
 		key := scalarText(wanted)

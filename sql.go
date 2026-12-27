@@ -2,7 +2,6 @@ package ptah
 
 import (
 	"context"
-	"database/sql"
 	"regexp"
 	"slices"
 	"strconv"
@@ -102,15 +101,80 @@ func selectRecords(ctx context.Context, query fragment) ([]Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	records := []Record{}
+	kinds := make([]string, len(columns))
+	for i, column := range columns {
+		kinds[i] = column.DatabaseTypeName()
+	}
+	var read [][]any
 	for rows.Next() {
-		record, err := scanRecord(rows, columns)
-		if err != nil {
+		values, into := make([]any, len(columns)), make([]any, len(columns))
+		for i := range values {
+			into[i] = &values[i]
+		}
+		if err := rows.Scan(into...); err != nil {
 			return nil, err
 		}
-		records = append(records, record)
+		read = append(read, values)
 	}
-	return records, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// In a transaction the framework reads the rows ahead and drops the names of
+	// the types, which a date needs to differ from a timestamp.
+	if slices.Contains(kinds, "") && slices.ContainsFunc(read, func(row []any) bool { return slices.ContainsFunc(row, needsKind) }) {
+		if kinds, err = askKinds(ctx, query, len(columns)); err != nil {
+			return nil, err
+		}
+	}
+
+	records := make([]Record, len(read))
+	for i, values := range read {
+		record := make(Record, len(columns))
+		for j, column := range columns {
+			if record[column.Name()], err = columnValue(kinds[j], values[j]); err != nil {
+				return nil, err
+			}
+		}
+		records[i] = record
+	}
+	return records, nil
+}
+
+func needsKind(value any) bool {
+	switch x := value.(type) {
+	case time.Time, []byte:
+		return true
+	case string:
+		return len(x) == len("10:30:00.000000") && x[2] == ':'
+	}
+	return false
+}
+
+// askKinds asks the database for the types of the columns of a query.
+func askKinds(ctx context.Context, query fragment, n int) ([]string, error) {
+	names, types := make([]string, n), make([]string, n)
+	kinds, into := make([]string, n), make([]any, n)
+	for i := range n {
+		names[i] = "c" + strconv.Itoa(i)
+		types[i] = "pg_typeof(q." + names[i] + ")::text"
+		into[i] = &kinds[i]
+	}
+	sql := "select " + strings.Join(types, ", ") + " from (" + numbered(query.sql) + ") as q (" + strings.Join(names, ", ") + ") limit 1"
+	if err := db.From(ctx).QueryRowContext(ctx, sql, query.args...).Scan(into...); err != nil {
+		return nil, err
+	}
+	for i, kind := range kinds {
+		switch kind {
+		case "timestamp with time zone":
+			kinds[i] = "TIMESTAMPTZ"
+		case "time without time zone":
+			kinds[i] = "TIME"
+		default:
+			kinds[i] = strings.ToUpper(kind)
+		}
+	}
+	return kinds, nil
 }
 
 // firstRecord reads the first row, or nil when there is none.
@@ -128,26 +192,6 @@ func execute(ctx context.Context, query fragment) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-func scanRecord(rows *sql.Rows, columns []*sql.ColumnType) (Record, error) {
-	values := make([]any, len(columns))
-	into := make([]any, len(columns))
-	for i := range values {
-		into[i] = &values[i]
-	}
-	if err := rows.Scan(into...); err != nil {
-		return nil, err
-	}
-	record := make(Record, len(columns))
-	for i, column := range columns {
-		value, err := columnValue(column.DatabaseTypeName(), values[i])
-		if err != nil {
-			return nil, err
-		}
-		record[column.Name()] = value
-	}
-	return record, nil
 }
 
 // columnValue converts a value of the driver to its JSON form by the type the
