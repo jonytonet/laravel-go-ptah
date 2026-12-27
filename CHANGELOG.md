@@ -8,7 +8,7 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-27
 
 First release, for Laravel for Go 0.7 and PostgreSQL. It has the features of ptah for PHP 1.71 and of
 `laravel-rust-ptah` 0.3.2, with the same HTTP contract, the same screen config, and the same pages of
