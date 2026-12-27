@@ -24,15 +24,22 @@ func (cfg *screenConfig) modelName() string {
 	if model := textAt(cfg.raw["broadcast"], "model"); model != "" {
 		return model[strings.LastIndexAny(model, `\/`)+1:]
 	}
-	var name strings.Builder
-	for part := range strings.SplitSeq(singular(cfg.table), "_") {
-		name.WriteString(ucfirst(part))
-	}
-	return name.String()
+	return modelOfTable(cfg.table)
 }
 
 func (cfg *screenConfig) defaultChannel() string {
 	return "page-" + strings.ReplaceAll(snake(cfg.modelName()), "_", "-") + "-observer"
+}
+
+func broadcastKind(settings map[string]any) string {
+	kind := textAt(settings, "type")
+	if kind == "" && !phpEmpty(settings["private"]) {
+		kind = "private"
+	}
+	if kind != "private" && kind != "presence" {
+		kind = "public"
+	}
+	return kind
 }
 
 // listener is what the client listens to; nil when broadcast is off.
@@ -41,13 +48,7 @@ func (e *engine) listener() any {
 	if phpEmpty(settings["enabled"]) {
 		return nil
 	}
-	kind := textAt(settings, "type")
-	if kind == "" && !phpEmpty(settings["private"]) {
-		kind = "private"
-	}
-	if kind != "private" && kind != "presence" {
-		kind = "public"
-	}
+	kind := broadcastKind(settings)
 	channel := firstFilled(textAt(settings, "channel"), e.cfg.defaultChannel())
 	if e.company > 0 && !phpEmpty(settings["perCompany"]) {
 		channel += "." + strconv.FormatInt(e.company, 10)

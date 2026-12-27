@@ -228,3 +228,43 @@ func TestBroadcast(t *testing.T) {
 		"features.history": true, "features.attachmentsWrite": true, "features.import": true, "features.kanban": true, "features.calendar": true, "features.formDraft": true, "features.masterDetail": true,
 	})
 }
+
+func TestConfigEditor(t *testing.T) {
+	client := newApp(t, orders())
+	if status, answer := call(t, client, "GET", "orders/config/can", nil); status != 200 || answer["can"] != false {
+		t.Errorf("closed by default: %d %v", status, answer)
+	}
+	if status, _ := call(t, client, "GET", "orders/config", nil); status != 403 {
+		t.Errorf("closed by default: %d", status)
+	}
+}
+
+func TestConfigEditorSaves(t *testing.T) {
+	p := ptah.New(func(cfg *ptah.Config) { cfg.ConfigEditor = true }).Screens(ptah.NewScreen("orders", "orders").Page("/orders").ConfigRoute("desk"))
+	client := newApp(t, p)
+	_, shown := call(t, client, "GET", "orders/config", nil)
+	expect(t, "show", shown, map[string]any{"route": "desk", "model": "orders", "document.settings.displayName": "Orders", "document.columns.3.colsSelect": "Late;late;;Open;open;;Paid;paid"})
+
+	document := shown["document"].(map[string]any)
+	_, clicked := call(t, client, "POST", "orders/config/actions/removeField", map[string]any{"document": document, "index": 0})
+	expect(t, "click", clicked, map[string]any{"applied": true, "editing": -1.0, "document.columns.0.colsNomeFisico": "customer_id"})
+
+	document["settings"].(map[string]any)["displayName"] = "Desk"
+	status, saved := call(t, client, "PUT", "orders/config", map[string]any{"document": document})
+	if status != 200 || dig(saved, "document.settings.displayName") != "Desk" {
+		t.Fatalf("save: %d %v", status, saved)
+	}
+	// The global config keeps its title; the screen reads the one of its route.
+	client.AssertDatabaseCount("crud_configs", 2)
+	_, schema := call(t, client, "GET", "orders/schema", nil)
+	expect(t, "schema", schema, map[string]any{"title": "Desk"})
+
+	document["columns"] = []any{map[string]any{"colsNomeFisico": "a", "colsTipo": "nope"}}
+	status, refused := call(t, client, "PUT", "orders/config", map[string]any{"document": document})
+	if status != 422 || refused["path"] != "$.cols[0].colsTipo" {
+		t.Errorf("an invalid config: %d %v", status, refused)
+	}
+	if status, _ := call(t, client, "POST", "orders/config/actions/dropTable", nil); status != 404 {
+		t.Errorf("an unknown action: %d", status)
+	}
+}

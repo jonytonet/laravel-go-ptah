@@ -60,6 +60,9 @@ type Config struct {
 	// ExportMaxRows limits a queued export; zero for no limit.
 	// PTAH_EXPORT_ASYNC_MAX_ROWS sets it.
 	ExportMaxRows int64
+	// ConfigEditor opens the visual editor of the configs to every logged-in
+	// person, when the permissions module is off. PTAH_CONFIG_EDITOR sets it.
+	ConfigEditor bool
 }
 
 // Ptah is the package. Configure it with its methods, then list it in
@@ -143,6 +146,7 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		ExportDisk:      env.String("PTAH_EXPORT_DISK", "local"),
 		ExportPath:      env.String("PTAH_EXPORT_PATH", "ptah-exports"),
 		ExportTTL:       time.Duration(max(env.Int("PTAH_EXPORT_TTL_HOURS", 48), 0)) * time.Hour,
+		ConfigEditor:    env.Bool("PTAH_CONFIG_EDITOR", false),
 		ExportMaxRows:   int64(max(env.Int("PTAH_EXPORT_ASYNC_MAX_ROWS", 0), 0)),
 	}
 	for _, change := range p.configure {
@@ -206,6 +210,12 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Post("/import/run", p.runImport)
 		route.Delete("/import/{token}", p.discardImport)
 		route.Post("/export", p.startExport)
+		route.Get("/config/can", p.canEditConfig)
+		route.Get("/config", p.showConfig)
+		route.Put("/config", p.updateConfig)
+		route.Post("/config/preview", p.previewConfig)
+		route.Post("/config/audience-count", p.countAudience)
+		route.Post("/config/actions/{action}", p.runEditorAction)
 		route.Get("/create", p.newRecord)
 		route.Get("/", p.index)
 		route.Post("/", p.createRecord)
