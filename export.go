@@ -535,6 +535,9 @@ func (c *column) heading() string {
 //go:embed views
 var viewFiles embed.FS
 
+//go:embed public
+var publicFiles embed.FS
+
 // printPayload adds the listing to payload, with the cells as the screen shows
 // them.
 func (e *engine) printPayload(ctx context.Context, payload map[string]any, limit int64) (truncated bool, err error) {

@@ -361,7 +361,9 @@ func TestLogin(t *testing.T) {
 }
 
 func TestErrorPage(t *testing.T) {
-	page := newApp(t, orders()).NewBrowser().ActingAs(&user{ID: 1}).Get("/nowhere")
+	client := newApp(t, orders())
+	client.Get("/vendor/ptah/ptah-tokens.css").AssertOK().AssertSee("--ptah-primary-ring")
+	page := client.NewBrowser().ActingAs(&user{ID: 1}).Get("/nowhere")
 	for _, part := range []string{"<html ", "<title>404 · Page not found — ", `<p class="err-code">404</p>`, `class="err-btn err-btn--primary"`} {
 		if page.Status != 404 || !strings.Contains(page.Body, part) {
 			t.Fatalf("%d, without %s: %.3000s", page.Status, part, page.Body)

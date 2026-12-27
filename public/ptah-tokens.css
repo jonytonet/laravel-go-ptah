@@ -1,0 +1,254 @@
+/* The appearance tokens (--ptah-*) of ptah: the light and dark themes, and the presets
+   html[data-ptah-*] of the profile. @ptah-ui/kit reads them. Served at
+   /vendor/ptah/ptah-tokens.css and linked by {{ptahHead}}. */
+:root {
+    color-scheme: light;
+    --ptah-primary:        var(--color-primary, #5b21b6);
+    --ptah-primary-ring:   color-mix(in srgb, var(--ptah-primary) 15%, transparent);
+    --ptah-primary-soft:   color-mix(in srgb, var(--ptah-primary) 7%, var(--ptah-surface));
+    --ptah-primary-softer: color-mix(in srgb, var(--ptah-primary) 5%, var(--ptah-surface));
+    --ptah-primary-border: color-mix(in srgb, var(--ptah-primary) 35%, var(--ptah-surface));
+    --ptah-primary-strong: color-mix(in srgb, var(--ptah-primary) 85%, #000000);
+    --ptah-primary-lite:   color-mix(in srgb, var(--ptah-primary) 45%, #ffffff);
+    --ptah-primary-soft-d: color-mix(in srgb, var(--ptah-primary) 25%, transparent);
+    --ptah-success-lite: color-mix(in srgb, var(--color-success, #10b981) 55%, #ffffff);
+    --ptah-danger-lite:  color-mix(in srgb, var(--color-danger, #ef4444) 55%, #ffffff);
+    --ptah-warn-lite:    color-mix(in srgb, var(--color-warn, #f59e0b) 55%, #ffffff);
+    --ptah-danger-strong: color-mix(in srgb, var(--color-danger, #ef4444) 75%, #000000);
+    --ptah-success-strong: color-mix(in srgb, var(--color-success, #10b981) 60%, #000000);
+    --ptah-warn-strong:    color-mix(in srgb, var(--color-warn, #f59e0b) 35%, #000000);
+    --ptah-primary-deep: color-mix(in srgb, var(--ptah-primary) 85%, #000000);
+    --ptah-success-soft: color-mix(in srgb, var(--color-success, #10b981) 16%, var(--ptah-surface));
+    --ptah-danger-soft:  color-mix(in srgb, var(--color-danger, #ef4444) 14%, var(--ptah-surface));
+    --ptah-warn-soft:    color-mix(in srgb, var(--color-warn, #f59e0b) 16%, var(--ptah-surface));
+    --ptah-canvas:                #ffffff;
+    --ptah-surface:               #ffffff;
+    --ptah-surface-raised:        #ffffff;
+    --ptah-surface-sunken:        #f8fafc;
+    --ptah-surface-hover:         #f8fafc;
+    --ptah-menu-hover:            #f9fafb;
+    --ptah-panel:                 #f8fafc;
+    --ptah-field:                 #ffffff;
+    --ptah-field-muted:           #f8fafc;
+    --ptah-control-ghost:         #f1f5f9;
+    --ptah-control-ghost-hover:   #e2e8f0;
+    --ptah-line:              #f1f5f9;
+    --ptah-line-strong:       #e2e8f0;
+    --ptah-line-control:      #cbd5e1;
+    --ptah-line-field:        #8f95a0;
+    --ptah-line-field-hover:  #64748b;
+    --ptah-text-strong:    #1e293b;
+    --ptah-text-field:     #1f2937;
+    --ptah-text:           #374151;
+    --ptah-text-secondary: #475569;
+    --ptah-text-muted:     #5a5f65;
+    --ptah-text-faint:     #5e636a;
+    --ptah-icon-muted:     #64748b;
+    --ptah-text-on-accent: #ffffff;
+    --ptah-text-secondary-on-tint: #475569;
+    --ptah-surface-on-tint: #ffffff;
+    --ptah-control-h:  2.25rem;
+    --ptah-control-px: .625rem;
+    --ptah-control-fs: .75rem;
+    --ptah-row-py:     .625rem;
+    --ptah-field-fs:   .875rem;
+    --ptah-field-py:   .625rem;
+    --ptah-bar-py:     .75rem;
+}
+.ptah-dark {
+    color-scheme: dark;
+    --ptah-canvas:              #0f172a;
+    --ptah-surface:             #1e293b;
+    --ptah-surface-raised:      #1e293b;
+    --ptah-surface-sunken:      #0f172a;
+    --ptah-surface-hover:       #334155;
+    --ptah-menu-hover:          #334155;
+    --ptah-panel:               #1e293b;
+    --ptah-field:               #0f172a;
+    --ptah-field-muted:         #1e293b;
+    --ptah-control-ghost:       #334155;
+    --ptah-control-ghost-hover: #475569;
+    --ptah-line:          #334155;
+    --ptah-line-strong:   #334155;
+    --ptah-line-control:  #475569;
+    --ptah-line-field:    #6d7278;
+    --ptah-text-strong:    #e2e8f0;
+    --ptah-text-field:     #e2e8f0;
+    --ptah-text:           #cbd5e1;
+    --ptah-text-secondary: #cbd5e1;
+    --ptah-text-muted:     #a3b0c0;
+    --ptah-text-faint:     #a3b0c0;
+    --ptah-success-soft: color-mix(in srgb, var(--color-success, #10b981) 24%, transparent);
+    --ptah-danger-soft:  color-mix(in srgb, var(--color-danger, #ef4444) 24%, transparent);
+    --ptah-warn-soft:    color-mix(in srgb, var(--color-warn, #f59e0b) 24%, transparent);
+    --ptah-primary-strong: var(--ptah-primary-lite);
+    --ptah-success-strong: var(--ptah-success-lite);
+    --ptah-danger-strong:  var(--ptah-danger-lite);
+    --ptah-warn-strong:    var(--ptah-warn-lite);
+}
+html { background-color: var(--ptah-canvas); color: var(--ptah-text-strong); }
+.ptah-dark { background-color: var(--ptah-canvas); color: var(--ptah-text-strong); }
+html[data-ptah-light="puro"]:not(.ptah-dark) {
+    --ptah-canvas: #ffffff;
+    --ptah-surface: #ffffff;
+    --ptah-surface-raised: #ffffff;
+    --ptah-surface-sunken: #f4f6f9;
+    --ptah-surface-hover: #f1f4f8;
+    --ptah-menu-hover: #f4f6f9;
+    --ptah-panel: #f4f6f9;
+    --ptah-field: #ffffff;
+    --ptah-field-muted: #f4f6f9;
+    --ptah-control-ghost: #e9edf3;
+    --ptah-control-ghost-hover: #dce2ea;
+    --ptah-line: #eaeef4;
+    --ptah-line-strong: #d9e0e9;
+    --ptah-line-control: #c2ccd8;
+    --ptah-line-field: #8f95a0;
+}
+html[data-ptah-light="papel"]:not(.ptah-dark) {
+    --ptah-canvas: #f3eee3;
+    --ptah-surface: #fffaf0;
+    --ptah-surface-raised: #fffaf0;
+    --ptah-surface-sunken: #ece5d6;
+    --ptah-surface-hover: #e8e0cf;
+    --ptah-menu-hover: #ece5d6;
+    --ptah-panel: #ece5d6;
+    --ptah-field: #fffaf0;
+    --ptah-field-muted: #f0eadd;
+    --ptah-control-ghost: #e4dcc9;
+    --ptah-control-ghost-hover: #d6ccb5;
+    --ptah-line: #e4dcc9;
+    --ptah-line-strong: #d3c9b3;
+    --ptah-line-control: #bcb098;
+    --ptah-line-field: #8c929d;
+}
+html[data-ptah-light="nevoa"]:not(.ptah-dark) {
+    --ptah-canvas: #eceef1;
+    --ptah-surface: #ffffff;
+    --ptah-surface-raised: #ffffff;
+    --ptah-surface-sunken: #e4e7eb;
+    --ptah-surface-hover: #e0e4e9;
+    --ptah-menu-hover: #e9ecf0;
+    --ptah-panel: #e7eaee;
+    --ptah-field: #ffffff;
+    --ptah-field-muted: #f2f4f6;
+    --ptah-control-ghost: #dfe3e8;
+    --ptah-control-ghost-hover: #cfd5dd;
+    --ptah-line: #dfe3e8;
+    --ptah-line-strong: #ccd3db;
+    --ptah-line-control: #b3bcc7;
+    --ptah-line-field: #8f95a0;
+}
+html.ptah-dark[data-ptah-dark="carvao"] {
+    --ptah-canvas: #18181b;
+    --ptah-surface: #27272a;
+    --ptah-surface-raised: #27272a;
+    --ptah-surface-sunken: #18181b;
+    --ptah-surface-hover: #3f3f46;
+    --ptah-menu-hover: #3f3f46;
+    --ptah-panel: #27272a;
+    --ptah-field: #18181b;
+    --ptah-field-muted: #27272a;
+    --ptah-control-ghost: #3f3f46;
+    --ptah-control-ghost-hover: #52525b;
+    --ptah-line: #3f3f46;
+    --ptah-line-strong: #3f3f46;
+    --ptah-line-control: #52525b;
+    --ptah-line-field: #6c7177;
+}
+html.ptah-dark[data-ptah-dark="grafite"] {
+    --ptah-canvas: #0f172a;
+    --ptah-surface: #1e293b;
+    --ptah-surface-raised: #1e293b;
+    --ptah-surface-sunken: #0f172a;
+    --ptah-surface-hover: #334155;
+    --ptah-menu-hover: #334155;
+    --ptah-panel: #1e293b;
+    --ptah-field: #0f172a;
+    --ptah-field-muted: #1e293b;
+    --ptah-control-ghost: #334155;
+    --ptah-control-ghost-hover: #475569;
+    --ptah-line: #334155;
+    --ptah-line-strong: #334155;
+    --ptah-line-control: #475569;
+    --ptah-line-field: #6d7278;
+}
+html.ptah-dark[data-ptah-dark="meianoite"] {
+    --ptah-canvas: #080e1c;
+    --ptah-surface: #111c33;
+    --ptah-surface-raised: #111c33;
+    --ptah-surface-sunken: #080e1c;
+    --ptah-surface-hover: #243354;
+    --ptah-menu-hover: #243354;
+    --ptah-panel: #111c33;
+    --ptah-field: #080e1c;
+    --ptah-field-muted: #111c33;
+    --ptah-control-ghost: #243354;
+    --ptah-control-ghost-hover: #33456b;
+    --ptah-line: #243354;
+    --ptah-line-strong: #243354;
+    --ptah-line-control: #33456b;
+    --ptah-line-field: #63686e;
+}
+html[data-ptah-text="suave"]:not(.ptah-dark) {
+    --ptah-text-strong: #414348;
+    --ptah-text-field: #46494f;
+    --ptah-text: #4e5157;
+    --ptah-text-secondary: #55585f;
+    --ptah-text-muted: #5a5f65;
+    --ptah-text-faint: #5e636a;
+}
+html[data-ptah-text="neutra"]:not(.ptah-dark) {
+    --ptah-text-strong: #252629;
+    --ptah-text-field: #2e3034;
+    --ptah-text: #3b3d42;
+    --ptah-text-secondary: #45494e;
+    --ptah-text-muted: #4c4f55;
+    --ptah-text-faint: #4f5358;
+}
+html[data-ptah-text="forte"]:not(.ptah-dark) {
+    --ptah-text-strong: #141416;
+    --ptah-text-field: #1e1f22;
+    --ptah-text: #28292c;
+    --ptah-text-secondary: #323437;
+    --ptah-text-muted: #3b3d42;
+    --ptah-text-faint: #414348;
+}
+html.ptah-dark[data-ptah-text="suave"] {
+    --ptah-text-strong: #d6d8d9;
+    --ptah-text-field: #cdcfd1;
+    --ptah-text: #c2c4c6;
+    --ptah-text-secondary: #b8babd;
+    --ptah-text-muted: #b0b3b6;
+    --ptah-text-faint: #abadb1;
+}
+html.ptah-dark[data-ptah-text="neutra"] {
+    --ptah-text-strong: #e8e9ea;
+    --ptah-text-field: #e2e2e4;
+    --ptah-text: #d3d5d6;
+    --ptah-text-secondary: #c7c9cb;
+    --ptah-text-muted: #bdbfc1;
+    --ptah-text-faint: #b8babd;
+}
+html.ptah-dark[data-ptah-text="forte"] {
+    --ptah-text-strong: #f9fafa;
+    --ptah-text-field: #f6f7f7;
+    --ptah-text: #eceded;
+    --ptah-text-secondary: #dfe0e1;
+    --ptah-text-muted: #cfd0d2;
+    --ptah-text-faint: #c7c9cb;
+}
+html[data-ptah-accent="azul"]     { --color-primary: #1d4ed8; }
+html[data-ptah-accent="violeta"]  { --color-primary: #6d28d9; }
+html[data-ptah-accent="ciano"]    { --color-primary: #0e7490; }
+html[data-ptah-accent="verde"]    { --color-primary: #047857; }
+html[data-ptah-accent="teal"]     { --color-primary: #0f766e; }
+html[data-ptah-accent="ambar"]    { --color-primary: #92400e; }
+html[data-ptah-accent="vermelho"] { --color-primary: #b91c1c; }
+html[data-ptah-accent="rosa"]     { --color-primary: #be185d; }
+html[data-ptah-accent="cinza"]    { --color-primary: #475569; }
+html[data-ptah-density="compacta"]    { --ptah-control-h: 1.75rem; --ptah-control-px: .5rem;   --ptah-control-fs: .6875rem; --ptah-row-py: .25rem;  --ptah-field-fs: .8125rem; --ptah-field-py: .5rem;   --ptah-bar-py: .5rem; }
+html[data-ptah-density="confortavel"] { --ptah-control-h: 2.25rem; --ptah-control-px: .625rem; --ptah-control-fs: .75rem;   --ptah-row-py: .625rem; --ptah-field-fs: .875rem;  --ptah-field-py: .625rem; --ptah-bar-py: .75rem; }
+html[data-ptah-density="espacosa"]    { --ptah-control-h: 2.75rem; --ptah-control-px: .875rem; --ptah-control-fs: .8125rem; --ptah-row-py: 1rem;    --ptah-field-fs: .9375rem; --ptah-field-py: .75rem;  --ptah-bar-py: 1rem; }
+html[data-ptah-fontsize="pequena"] { font-size: 87.5%; }
+html[data-ptah-fontsize="grande"]  { font-size: 112.5%; }

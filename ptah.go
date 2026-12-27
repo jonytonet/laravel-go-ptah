@@ -205,6 +205,11 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		return err
 	}
 	app.Views("ptah", views)
+	public, err := fs.Sub(publicFiles, "public")
+	if err != nil {
+		return err
+	}
+	app.Assets("ptah", public)
 	app.Middleware(func(m *laravel.Middleware) {
 		m.Web.Append(web.MiddlewareFunc(trackRequest), web.MiddlewareFunc(shareDocument))
 	})
