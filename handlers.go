@@ -332,6 +332,7 @@ func (e *engine) filterCell(r *web.Request, id, field string) (bool, error) {
 	if record == nil || err != nil {
 		return false, err
 	}
+	e.touch(field, field+"_start", field+"_end")
 	value := record[field]
 	equals := func(text string) { e.filters[field], e.operators[field] = text, "=" }
 	switch {

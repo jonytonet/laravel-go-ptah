@@ -2,7 +2,10 @@ package ptah
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -59,8 +62,10 @@ type engine struct {
 	linkFilters     map[string]any
 
 	// The preferences.
-	columns          map[string]any
-	columnOrder      []string
+	columns     map[string]any
+	columnOrder []string
+	// touched are the fields of the panel, in the order the person used them.
+	touched          []string
 	columnWidths     map[string]any
 	viewMode         string
 	viewDensity      string
@@ -161,6 +166,10 @@ func (p *Ptah) openScreen(r *web.Request, key string, restore bool) (*engine, er
 	if err := e.start(r, restore); err != nil {
 		return nil, err
 	}
+	if sent := touchedIn(r); sent != nil {
+		e.touched = nil
+		e.touch(sent...)
+	}
 	return e, nil
 }
 
@@ -236,11 +245,11 @@ func (e *engine) start(ctx context.Context, restore bool) error {
 	e.linkFilters = map[string]any{}
 	e.clearState()
 
-	blob, saved, err := loadPreferences(ctx, e.user, e.preferencesKey)
+	blob, data, err := loadPreferences(ctx, e.user, e.preferencesKey)
 	if err != nil {
 		return failed("reading preferences", err)
 	}
-	e.readPreferences(blob, saved)
+	e.readPreferences(blob, data)
 	for _, c := range e.cfg.cols {
 		if _, chosen := e.columns[c.field]; !chosen {
 			e.columns[c.field] = c.visible
@@ -258,6 +267,7 @@ func (e *engine) start(ctx context.Context, restore bool) error {
 // clearState forgets the search, the filters, and the page. The order, the
 // page size, and the columns always come from the preferences.
 func (e *engine) clearState() {
+	e.touched = nil
 	e.search, e.quickDate, e.trashed, e.advanced, e.page = "", "", false, nil, 1
 	e.filters, e.operators = map[string]any{}, map[string]any{}
 	e.dateRanges, e.dateOperators = map[string]any{}, map[string]any{}
@@ -355,16 +365,59 @@ func (e *engine) applyAdvanced(rows []any) {
 	}
 }
 
+// touch notes fields of the panel that were not used yet.
+func (e *engine) touch(fields ...string) {
+	for _, field := range fields {
+		if !slices.Contains(e.touched, field) {
+			e.touched = append(e.touched, field)
+		}
+	}
+}
+
+// inOrder writes filters in the order the person chose them, as the screen
+// lists them.
+func (e *engine) inOrder(filters map[string]any) (out ordered) {
+	for _, field := range slices.Concat(e.touched, storedKeys(filters)) {
+		if value, ok := filters[field]; ok {
+			out.set(field, value)
+		}
+	}
+	return out
+}
+
+// touchedIn are the fields of the panel in a request, in the order they came.
+func touchedIn(r *web.Request) (fields []string) {
+	for pair := range strings.SplitSeq(r.URL.RawQuery, "&") {
+		name, _, _ := strings.Cut(pair, "=")
+		if name, err := url.QueryUnescape(name); err == nil {
+			if found := panelField.FindStringSubmatch(name); found != nil {
+				fields = append(fields, found[1])
+			}
+		}
+	}
+	if r.Method == http.MethodGet {
+		return fields
+	}
+	body, _ := r.JSON[json.RawMessage]()
+	for _, group := range []string{"filters", "operators", "date_ranges"} {
+		fields = append(fields, keysAt(body, group)...)
+		fields = append(fields, keysAt(body, "state", group)...)
+	}
+	return fields
+}
+
+var panelField = regexp.MustCompile(`^(?:state\[)?(?:filters|operators|date_ranges)\]?\[([^\]]+)\]`)
+
 // state is what the client mirrors in its controls.
 func (e *engine) state() object {
-	filled := func(m map[string]any) object {
+	filled := func(m map[string]any) ordered {
 		out := object{}
 		for key, value := range m {
 			if value != nil && value != "" {
 				out[key] = value
 			}
 		}
-		return out
+		return e.inOrder(out)
 	}
 	advanced := []any{}
 	for _, row := range e.advanced {
@@ -378,7 +431,7 @@ func (e *engine) state() object {
 	}
 	return object{
 		"page": e.page, "per_page": e.pageSize(), "sort": e.sort, "direction": e.direction, "search": e.search,
-		"filters": filled(e.filters), "operators": e.operators, "date_ranges": filled(e.dateRanges), "date_operators": e.dateOperators,
+		"filters": filled(e.filters), "operators": e.inOrder(e.operators), "date_ranges": filled(e.dateRanges), "date_operators": e.dateOperators,
 		"quick_date": e.quickDate, "trashed": e.trashed, "advanced": advanced, "f": e.linkFilters,
 	}
 }

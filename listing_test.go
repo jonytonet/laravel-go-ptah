@@ -115,6 +115,14 @@ func TestPreferencesAreSavedPerPerson(t *testing.T) {
 	if _, page := call(t, client, "GET", "orders?restore=1", nil); dig(page, "state.search") != "acme" || dig(page, "meta.per_page") != 2.0 || ids(page) != "1,3" {
 		t.Errorf("restored: %v", page["state"])
 	}
+	chosen := `"filters":{"status":"open","note":"x","id":"1"}`
+	person := client.ActingAs(&user{ID: 1})
+	for _, query := range []string{"filters[status]=open&filters%5Bnote%5D=x&filters[id]=1&remember=1", "restore=1"} {
+		if body := person.Get("/ptah/api/crud/orders?" + query).Body; !strings.Contains(body, chosen) {
+			t.Errorf("the filters keep the order they were chosen (%s): %.900s", query, body)
+		}
+	}
+	call(t, client, "GET", "orders?filters=&search=acme&remember=1", nil)
 	if _, page := call(t, client, "GET", "orders", nil); dig(page, "state.search") != "" || dig(page, "state.sort") != "total" {
 		t.Errorf("without restore: %v", page["state"])
 	}

@@ -22,7 +22,7 @@ func (p *Ptah) preferencesKey(table string, company int64) string {
 }
 
 // loadPreferences also returns the names of the saved filters, in order.
-func loadPreferences(ctx context.Context, user, key string) (blob map[string]any, saved []string, err error) {
+func loadPreferences(ctx context.Context, user, key string) (blob map[string]any, data []byte, err error) {
 	id, ok := userKey(user)
 	if !ok {
 		return nil, nil, nil
@@ -31,14 +31,14 @@ func loadPreferences(ctx context.Context, user, key string) (blob map[string]any
 	if err != nil || record == nil {
 		return nil, nil, err
 	}
-	data := []byte(scalarText(record["value"]))
+	data = []byte(scalarText(record["value"]))
 	value, _ := decodeJSON(data)
 	if text, ok := value.(string); ok {
 		// Another version stored the document as a JSON string.
 		data = []byte(text)
 		value, _ = decodeJSON(data)
 	}
-	return asMap(value), keysAt(data, "filters", "saved"), nil
+	return asMap(value), data, nil
 }
 
 func userKey(user string) (int64, bool) {
@@ -87,7 +87,7 @@ func stringsAt(v any, key string) []string {
 	return out
 }
 
-func (e *engine) readPreferences(blob map[string]any, saved []string) {
+func (e *engine) readPreferences(blob map[string]any, data []byte) {
 	sort, direction := e.defaultSort()
 	if len(blob) == 0 {
 		e.viewDensity = "global"
@@ -127,7 +127,10 @@ func (e *engine) readPreferences(blob map[string]any, saved []string) {
 	filters := blob["filters"]
 	e.filters, e.operators = objectAt(filters, "lastUsed"), objectAt(filters, "operators")
 	e.dateRanges, e.dateOperators = objectAt(filters, "dateRanges"), objectAt(filters, "dateRangeOperators")
-	e.savedFilters = ordered{keys: saved, values: objectAt(filters, "saved")}
+	e.savedFilters = ordered{keys: keysAt(data, "filters", "saved"), values: objectAt(filters, "saved")}
+	for _, group := range []string{"lastUsed", "operators", "dateRanges"} {
+		e.touch(keysAt(data, "filters", group)...)
+	}
 	e.quickDate = textAt(filters, "quickDate")
 	e.quickDateColumn = firstFilled(textAt(filters, "quickDateColumn"), e.configuredQuickColumn())
 	e.search = textAt(filters, "search")
@@ -152,7 +155,7 @@ func (e *engine) savePreferences(ctx context.Context) error {
 		"_version": preferencesVersion, "_lastModified": date.Now(ctx).UTC().Format("2006-01-02T15:04:05-07:00"), "company": company,
 		"table": object{"orderBy": e.sort, "direction": e.direction, "perPage": e.perPage, "columns": e.columnOrder, "currentPage": e.page},
 		"filters": object{
-			"lastUsed": withoutEmpty(e.filters), "operators": e.operators, "dateRanges": withoutEmpty(e.dateRanges),
+			"lastUsed": e.inOrder(withoutEmpty(e.filters)), "operators": e.inOrder(e.operators), "dateRanges": e.inOrder(withoutEmpty(e.dateRanges)),
 			"dateRangeOperators": e.dateOperators, "saved": e.savedFilters, "customFilter": []any{}, "quickDate": e.quickDate,
 			"quickDateColumn": e.quickDateColumn, "search": e.search, "sdFilterLabels": e.filterLabels,
 		},

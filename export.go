@@ -604,7 +604,7 @@ func (e *engine) printFilters() []any {
 		}
 	}
 	add(e.app.t("search_placeholder"), e.search)
-	for _, field := range storedKeys(e.filters) {
+	for _, field := range e.inOrder(e.filters).keys {
 		text := scalarText(e.filters[field])
 		if items := asList(e.filters[field]); items != nil {
 			var texts []string
@@ -625,7 +625,7 @@ func (e *engine) printFilters() []any {
 		}
 		add(label, text)
 	}
-	for _, key := range storedKeys(e.dateRanges) {
+	for _, key := range e.inOrder(e.dateRanges).keys {
 		label := baseField(key)
 		if c := e.cfg.find(label); c != nil {
 			label = c.label
