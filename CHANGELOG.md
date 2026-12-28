@@ -8,6 +8,14 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
+### Fixed
+
+- **`ptah:install` and `ptah:forge` beside another package.** With `Packages: []laravel.Package{other.Package()}`
+  on one line, the command stopped with "bootstrap/app.go cannot be formatted". `ptah:field` had the same
+  defect with a one-line `validation.For`.
+
 ## [0.1.1] - 2026-12-28
 
 ### Changed
