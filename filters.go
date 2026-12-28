@@ -38,6 +38,8 @@ type filter struct {
 	blank bool
 	// aggregate compares an aggregate of the relation instead of its records.
 	aggregate string
+	// fold compares in lower case instead of with ilike. See searchFilters.
+	fold bool
 }
 
 func emptyValue(v any) bool {
@@ -151,7 +153,7 @@ func (s *scope) condition(ctx context.Context, f filter) (fragment, error) {
 	if f.anyOf != nil {
 		var parts []fragment
 		for _, target := range f.anyOf {
-			part := filter{place: target, value: f.value, op: f.op, kind: textFilter}
+			part := filter{place: target, value: f.value, op: f.op, kind: textFilter, fold: f.fold}
 			if target.path != "" {
 				part.kind = relationFilter
 			}
@@ -194,6 +196,9 @@ func (s *scope) condition(ctx context.Context, f filter) (fragment, error) {
 		return listCondition(expr, kind, f.op, f.value), nil
 	case relationFilter:
 		return relationCondition(expr, kind, f.op, f.value), nil
+	}
+	if f.fold {
+		return frag("lower("+expr+"::text) like lower(?)", "%"+escapeLike(scalarText(f.value))+"%"), nil
 	}
 	return textCondition(expr, kind, f.op, f.value), nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
@@ -88,12 +89,20 @@ const ordersConfig = `{
 	"bulkActions": [{"action": "bill", "method": "App\\Orders@now", "label": "Bill"}]
 }`
 
+// onQuery sees the queries, when a test sets it.
+var onQuery atomic.Pointer[func(sql string)]
+
 func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Drivers:  []db.Driver{postgres.Driver},
 		Packages: []laravel.Package{p},
-		Views:    fstest.MapFS{"errors/404.html": {Data: []byte(`{{template "ptah::errors.layout" .}}`)}},
+		QueryListener: func(_ context.Context, q db.ExecutedQuery) {
+			if listen := onQuery.Load(); listen != nil {
+				(*listen)(q.SQL)
+			}
+		},
+		Views: fstest.MapFS{"errors/404.html": {Data: []byte(`{{template "ptah::errors.layout" .}}`)}},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			m.Web.Append(auth.Session[user]{}, inertia.Middleware{})
 		},

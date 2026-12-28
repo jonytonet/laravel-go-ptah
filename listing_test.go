@@ -77,6 +77,35 @@ func TestAPageHasCellsTotalsAndLinks(t *testing.T) {
 	}
 }
 
+// Each of these queries reads the whole table when it has many rows.
+func TestAListingReadsTheTableTwice(t *testing.T) {
+	client := newApp(t, orders())
+	var seen []string
+	listen := func(sql string) {
+		// The types are only asked for inside the transaction of a test.
+		if strings.Contains(sql, `from "orders"`) && !strings.Contains(sql, "pg_typeof") {
+			seen = append(seen, sql)
+		}
+	}
+	onQuery.Store(&listen)
+	defer onQuery.Store(nil)
+	read := func(query string, reads int, total float64, operator string) {
+		t.Helper()
+		seen = nil
+		_, page := call(t, client, "GET", "orders?"+query, nil)
+		if len(seen) != reads || dig(page, "meta.total") != total || operator != "" && !strings.Contains(seen[0], operator) {
+			t.Errorf("%q: total %v, %d reads: %s", query, dig(page, "meta.total"), len(seen), strings.Join(seen, "\n"))
+		}
+	}
+	read("", 2, 4, "")
+	read("search=ACME", 2, 2, "lower(")
+	read("search=nothing", 1, 0, "lower(")
+	// The search of one table can use an index; without totals, the rows are counted alone.
+	configure(t, client, "orders", "", `{"cols": [{"colsNomeFisico": "status", "colsNomeLogico": "Status", "colsTipo": "text"}]}`)
+	read("search=PAID", 2, 2, "ilike")
+	read("search=nothing", 1, 0, "ilike")
+}
+
 func TestGroupsAndBreaks(t *testing.T) {
 	client := newApp(t, orders())
 	configure(t, client, "orders", "", `{"cols": [{"colsNomeFisico": "id"}, {"colsNomeFisico": "ordered_at"}, {"colsNomeFisico": "cents"}],

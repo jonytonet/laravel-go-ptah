@@ -76,6 +76,9 @@ type engine struct {
 
 	remember bool
 	messages []any
+
+	// counted is the number of rows of the listing, once the totals read it.
+	counted *int64
 }
 
 // join is a joins entry checked against the database.

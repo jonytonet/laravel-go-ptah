@@ -12,6 +12,11 @@ import (
 
 // listing is a page: each cell has its raw value and its HTML.
 func (e *engine) listing(ctx context.Context) (object, error) {
+	// Before the page: the totals read every row, and count them on the way.
+	totals, err := e.totals(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, total, lastPage, err := e.pageRows(ctx)
 	if err != nil {
 		// A saved filter may be the cause, so the preferences go and the person
@@ -42,10 +47,6 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 		needed = append(slices.Clone(needed), breakColumn)
 	}
 	shown, err := e.relationValues(ctx, needed, rows)
-	if err != nil {
-		return nil, err
-	}
-	totals, err := e.totals(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -92,13 +93,18 @@ func (e *engine) pageRows(ctx context.Context) (rows []Record, total, lastPage i
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	if total, err = q.count(ctx); err != nil {
+	if e.counted != nil {
+		total = *e.counted
+	} else if total, err = q.count(ctx); err != nil {
 		return nil, 0, 0, err
 	}
 	size := e.pageSize()
 	lastPage = max(1, (total+size-1)/size)
 	// A page after the last one shows the last one, not an empty list.
 	e.page = min(e.page, lastPage)
+	if total == 0 {
+		return nil, 0, lastPage, nil
+	}
 	rows, err = selectRecords(ctx, q.fragment(size, (e.page-1)*size))
 	for _, row := range rows {
 		e.strip(row)
@@ -210,10 +216,17 @@ func (e *engine) totals(ctx context.Context) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A row of the listing is a row of the table only without these two.
+	counts := !q.distinct && q.groupBy == ""
+	if counts {
+		columns = append(columns, "count(*) as n")
+	}
 	q.columns, q.distinct = columns, false
 	found, err := firstRecord(ctx, q.fragment(0, 0))
 	if err != nil {
 		slog.ErrorContext(ctx, "ptah: the totals failed", "screen", e.screen.key, "error", err)
+	} else if n, ok := intOf(found["n"]); ok && counts {
+		e.counted = &n
 	}
 	for i, t := range known {
 		value := found["t"+strconv.Itoa(i)]

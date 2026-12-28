@@ -218,11 +218,16 @@ func (e *engine) searchPlaces(ctx context.Context, c *column) ([]place, error) {
 }
 
 // searchFilters look for the search in every text column and relation.
+//
+// No index serves an OR that also looks in another table, so the search reads
+// every row, and there lower() with like costs a third less than ilike. A
+// search in this table alone keeps ilike, which a pg_trgm index serves.
 func (e *engine) searchFilters(ctx context.Context) ([]filter, error) {
 	if e.search == "" {
 		return nil, nil
 	}
 	var out []filter
+	fold := false
 	for _, c := range e.cfg.cols {
 		_, _, related := c.relation()
 		textual := slices.Contains([]string{"text", "select", "textarea", "email", "tel", "url"}, c.kind)
@@ -235,7 +240,11 @@ func (e *engine) searchFilters(ctx context.Context) ([]filter, error) {
 		}
 		if len(places) > 0 {
 			out = append(out, filter{anyOf: places, value: e.app.searchedText(c, e.search), op: "LIKE", or: true})
+			fold = fold || slices.ContainsFunc(places, func(p place) bool { return p.path != "" })
 		}
+	}
+	for i := range out {
+		out[i].fold = fold
 	}
 	return out, nil
 }
