@@ -8,6 +8,17 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-28
+
+### Changed
+
+- **Large tables: a listing reads the table twice, not three times.** The query of the totals also
+  counts the rows, and an empty listing does not ask for its page. A screen without totals, or one
+  that groups its rows, counts them as before.
+- **Faster global search.** A search that also looks in related tables reads every row, and now
+  compares with `lower()` and `like`, which costs less than `ilike`. A search in the columns of one
+  table keeps `ilike`, so a `pg_trgm` index still serves it.
+
 ## [0.1.2] - 2026-12-28
 
 ### Fixed
