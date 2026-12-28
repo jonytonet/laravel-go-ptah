@@ -498,12 +498,14 @@ func (p *Ptah) refuse(r *web.Request, about object) *web.Response {
 // The permissions of a screen come from permissionIdentifier in its config,
 // and those of a column from its colsPermission.
 
+const identifierNote = "identifier:"
+
 func (p *Ptah) identifierOf(ctx context.Context, s *Screen) (string, error) {
-	key := "identifier:" + s.table + "|" + s.route()
+	key := identifierNote + s.table + "|" + s.route()
 	if known, ok := recall[string](ctx, key); ok {
 		return known, nil
 	}
-	stored, err := findStoredConfig(ctx, s.table, s.route())
+	stored, err := currentConfig(ctx, s.table, s.route())
 	if err != nil {
 		return "", err
 	}

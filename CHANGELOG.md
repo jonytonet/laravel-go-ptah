@@ -8,6 +8,11 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Fewer queries per request.** The config of a screen is read once per request, and the menu reads
+  the configs of its screens at once.
+
 ## [0.1.0] - 2026-12-27
 
 First release, for Laravel for Go 0.7 and PostgreSQL. It has the features of ptah for PHP 1.71 and of

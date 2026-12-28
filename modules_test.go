@@ -124,6 +124,47 @@ func TestPermissions(t *testing.T) {
 	clerk.client.Get("/ptah-roles").AssertForbidden()
 }
 
+// The menu reads the configs of its screens at once: each one still counts by
+// its own identifier, from the config of its route or else from the global one.
+func TestMenuShowsReadableScreens(t *testing.T) {
+	p := ptah.Auth[user](ptah.New().Screens(
+		ptah.NewScreen("orders", "orders").Page("/orders"),
+		ptah.NewScreen("desk", "orders").Page("/desk").ConfigRoute("desk"),
+		ptah.NewScreen("customers", "customers").Page("/customers").ConfigRoute("nowhere"),
+		ptah.NewScreen("cities", "cities").Page("/cities"),
+	), ptah.AuthConfig{})
+	client := newApp(t, p, modules(map[string]string{"PTAH_MODULE_PERMISSIONS": "true"}))
+	run(t, client, access)
+	guarded := func(name, identifier string) string {
+		return `{"displayName": "` + name + `", "permissions": {"permissionIdentifier": "` + identifier + `"}, "cols": [{"colsNomeFisico": "id"}]}`
+	}
+	configure(t, client, "orders", "", guarded("Orders", "orders"))
+	configure(t, client, "orders", "desk", guarded("Desk", "secret"))
+	configure(t, client, "customers", "", guarded("Customers", "secret"))
+	root, clerk := as(t, client, 1), as(t, client, 2)
+
+	pages := func(who person) string {
+		var out []string
+		flat, _ := who.want(200, "GET", "/ptah/api/menu", nil)["flat"].([]any)
+		for _, link := range flat {
+			out = append(out, fmt.Sprint(link.(map[string]any)["url"]))
+		}
+		return strings.Join(out, " ")
+	}
+	if got := pages(root); got != "/orders /desk /customers /cities" {
+		t.Errorf("menu of a master = %s", got)
+	}
+	if got := pages(clerk); got != "/orders /cities" {
+		t.Errorf("menu of the clerk = %s", got)
+	}
+
+	// Another identifier counts from the next request on.
+	configure(t, client, "orders", "", guarded("Orders", "secret"))
+	if got := pages(clerk); got != "/cities" {
+		t.Errorf("menu after the change = %s", got)
+	}
+}
+
 func TestCompanies(t *testing.T) {
 	p := ptah.New().Screens(ptah.NewScreen("orders", "orders"), ptah.NewScreen("places", "places"))
 	client := newApp(t, p, modules(map[string]string{"PTAH_MODULE_COMPANY": "true", "PTAH_STRUCTURE_EDITOR": "true"}))

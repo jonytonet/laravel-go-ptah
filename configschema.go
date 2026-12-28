@@ -326,6 +326,7 @@ func writeConfig(ctx context.Context, table, route string, config map[string]any
 	if err != nil {
 		return failed("saving the config of "+strconv.Quote(table), err)
 	}
+	forgetConfigs(ctx)
 	return nil
 }
 
@@ -336,6 +337,7 @@ func rewriteConfig(ctx context.Context, id int64, config map[string]any) error {
 	if err != nil {
 		return failed("rewriting a config", err)
 	}
+	forgetConfigs(ctx)
 	return nil
 }
 

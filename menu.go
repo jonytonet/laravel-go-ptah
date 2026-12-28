@@ -87,11 +87,18 @@ func (p *Ptah) menuTree(r *web.Request) ([]any, error) {
 	if p.menuInDatabase() {
 		return p.databaseMenu(r)
 	}
-	var visible []*Screen
+	var linked, visible []*Screen
 	for _, s := range p.screens {
-		if s.page == "" || s.hiddenFromMenu {
-			continue
+		if s.page != "" && !s.hiddenFromMenu {
+			linked = append(linked, s)
 		}
+	}
+	if p.cfg.enforced() {
+		if err := preloadConfigs(r, linked); err != nil {
+			return nil, err
+		}
+	}
+	for _, s := range linked {
 		allowed, err := p.can(r, s, Read)
 		if err != nil {
 			return nil, err

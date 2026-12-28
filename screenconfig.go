@@ -170,7 +170,7 @@ func loadConfig(ctx context.Context, list screens, s *Screen) (*screenConfig, er
 	if err != nil || len(columns) == 0 {
 		return nil, err
 	}
-	stored, err := findStoredConfig(ctx, s.table, s.route())
+	stored, err := currentConfig(ctx, s.table, s.route())
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +185,72 @@ func findStoredConfig(ctx context.Context, table, route string) (map[string]any,
 		return nil, err
 	}
 	return asMap(record["config"]), nil
+}
+
+const configNote = "config:"
+
+// currentConfig is findStoredConfig for a request that shows a screen, which
+// reads it once. The editor and the commands read the table every time.
+func currentConfig(ctx context.Context, table, route string) (map[string]any, error) {
+	key := configNote + table + "|" + route
+	text, known := recall[string](ctx, key)
+	if !known {
+		record, err := firstRecord(ctx, frag(`select config::text as config from crud_configs where model = ? and route in (?, '') order by route = '' limit 1`, table, route))
+		if err != nil {
+			return nil, err
+		}
+		text = textAt(map[string]any(record), "config")
+		note(ctx, key, text)
+	}
+	return parsedConfig(text)
+}
+
+// parsedConfig gives each caller a config of its own: a screen drops from it
+// the columns that the person may not read.
+func parsedConfig(text string) (map[string]any, error) {
+	if text == "" {
+		return nil, nil
+	}
+	value, err := decodeJSON([]byte(text))
+	return asMap(value), err
+}
+
+// preloadConfigs reads at once the configs that currentConfig will be asked for.
+func preloadConfigs(ctx context.Context, list []*Screen) error {
+	var missing []*Screen
+	tables, routes := []any{}, []any{""}
+	for _, s := range list {
+		if _, known := recall[string](ctx, configNote+s.table+"|"+s.route()); !known {
+			missing = append(missing, s)
+			tables, routes = append(tables, s.table), append(routes, s.route())
+		}
+	}
+	if len(missing) < 2 {
+		return nil
+	}
+	models, paths := inList("model", "text", tables, false), inList("route", "text", routes, false)
+	rows, err := selectRecords(ctx, frag("select model, route, config::text as config from crud_configs where "+models.sql+" and "+paths.sql, append(models.args, paths.args...)...))
+	if err != nil {
+		return err
+	}
+	stored := map[string]string{}
+	for _, row := range rows {
+		stored[textAt(map[string]any(row), "model")+"|"+textAt(map[string]any(row), "route")] = textAt(map[string]any(row), "config")
+	}
+	for _, s := range missing {
+		text, own := stored[s.table+"|"+s.route()]
+		if !own {
+			text = stored[s.table+"|"]
+		}
+		note(ctx, configNote+s.table+"|"+s.route(), text)
+	}
+	return nil
+}
+
+// forgetConfigs makes a config that this request wrote count from now on.
+func forgetConfigs(ctx context.Context) {
+	forgetNotes(ctx, configNote)
+	forgetNotes(ctx, identifierNote)
 }
 
 func buildConfig(list screens, s *Screen, columns []tableColumn, stored map[string]any) *screenConfig {
