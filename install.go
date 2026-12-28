@@ -72,6 +72,7 @@ func (i *installCommand) Run(ctx context.Context, c *console.Console) error {
 	next := "laravel migrate\nlaravel ptah:forge Product --fields=\"name:string,price:decimal(10,2)\"\nlaravel migrate\nnpm run build\n\nThen start the server and open /products."
 	if withAuth {
 		next += " The login is in /login, and the profile in /profile."
+		next += "\n\nThe first user, an administrator, comes with the permissions module:\nlaravel ptah:module permissions\nlaravel migrate\nlaravel ptah:seed-defaults"
 	} else {
 		next += " The screens need a login: the application must have its own."
 	}
@@ -273,9 +274,12 @@ func (p *project) installPages(stack string, withAuth bool) error {
 	return nil
 }
 
+// ptah speaks the language of the application.
+var portugueseApp = regexp.MustCompile(`(?mi)^\s*APP_LOCALE=["']?pt`)
+
 // The keys a new application is likely to change.
 var installKeys = []string{
-	"PTAH_LOCALE=pt_BR", "PTAH_MODULE_COMPANY=false", "PTAH_MODULE_PERMISSIONS=false", "PTAH_MODULE_MENU=false",
+	"PTAH_LOCALE=en", "PTAH_MODULE_COMPANY=false", "PTAH_MODULE_PERMISSIONS=false", "PTAH_MODULE_MENU=false",
 	"PTAH_MODULE_NOTIFICATIONS=false", "PTAH_MODULE_AI_AGENT=false",
 }
 
@@ -288,6 +292,9 @@ func (p *project) environment() error {
 			var missing []string
 			for _, line := range installKeys {
 				key, _, _ := strings.Cut(line, "=")
+				if key == "PTAH_LOCALE" && portugueseApp.MatchString(text) {
+					line = "PTAH_LOCALE=pt_BR"
+				}
 				if !regexp.MustCompile(`(?m)^\s*#?\s*` + key + `=`).MatchString(text) {
 					missing = append(missing, line)
 				}

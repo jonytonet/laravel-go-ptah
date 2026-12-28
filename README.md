@@ -19,13 +19,13 @@ Website: [jonytonet.github.io/ptah](https://jonytonet.github.io/ptah/#go)
 
 - Go 1.27 and Laravel for Go 0.7
 - PostgreSQL (the other databases of Laravel for Go are not supported yet)
-- Node 22, for the React 19 or Vue 3.5 pages
+- Node 22.18 or newer, for the React 19 or Vue 3.5 pages
 
 ## From zero to a CRUD screen
 
 ```shell
 # 1. A Laravel for Go application, with the React starter
-laravel new shop && cd shop
+laravel new shop --go && cd shop
 
 # 2. The package
 go get github.com/jonytonet/laravel-go-ptah
@@ -54,9 +54,17 @@ laravel migrate
 npm run build && laravel serve
 ```
 
-After the install, `bootstrap/app.go` lists `screens.Package()`, from `screens/screens.go`, where the
-rest of this document happens. Create the first user with `laravel ptah:seed-defaults` when the
-permissions module is on, or with a seeder of yours.
+The screens ask for a login. The permissions module creates the first administrator, and shows the
+password once:
+
+```shell
+laravel ptah:module permissions
+laravel migrate
+laravel ptah:seed-defaults
+```
+
+Without that module, create the user with a seeder of yours. After the install, `bootstrap/app.go` lists
+`screens.Package()`, from `screens/screens.go`, where the rest of this document happens.
 
 ## Features
 

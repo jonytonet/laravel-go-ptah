@@ -120,6 +120,17 @@ func TestForgeBesidesAnotherPackage(t *testing.T) {
 	w.has("bootstrap/app.go", "other.Package(),", "screens.Package(),", `"shop/screens"`)
 }
 
+func TestInstallSpeaksTheLanguageOfTheApplication(t *testing.T) {
+	for locale, want := range map[string]string{"pt_BR": "pt_BR", `"pt-BR"`: "pt_BR", "en": "en", "es": "en"} {
+		t.Run(locale, func(t *testing.T) {
+			w := newWorkshop(t)
+			w.write(".env.example", "APP_NAME=Shop\nAPP_LOCALE="+locale+"\n")
+			w.run("ptah:install --skip-npm")
+			w.has(".env.example", "PTAH_LOCALE="+want)
+		})
+	}
+}
+
 func TestInstallAndForge(t *testing.T) {
 	w := newWorkshop(t)
 	w.run("ptah:install --skip-npm")
@@ -129,7 +140,7 @@ func TestInstallAndForge(t *testing.T) {
 	w.has("resources/views/app.html", "<html {{ptahAttributes}}>", `content="{{csrfToken}}"`, "boxicons", "{{ptahHead}}\n    </head>")
 	w.has("resources/views/errors/404.html", `{{template "ptah::errors.layout" .}}`)
 	w.has("package.json", `"@ptah-ui/kit": "^0.2.1",`)
-	w.has(".env.example", "PTAH_LOCALE=pt_BR")
+	w.has(".env.example", "PTAH_LOCALE=en")
 	w.has("resources/js/pages/Ptah/Login.tsx", "PtahLogin")
 	w.has("resources/js/pages/Ptah/Admin/Roles.tsx", "PtahRoles")
 

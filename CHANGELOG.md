@@ -8,6 +8,19 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-28
+
+### Fixed
+
+- **`ptah:install` chose Portuguese in every application.** `PTAH_LOCALE` now follows `APP_LOCALE`.
+- **The installer and the README did not say how to create the first user.** They now show the three
+  commands. The README also creates the application with `laravel new shop --go`, and asks for Node 22.18.
+
+### Changed
+
+- The administrator of `ptah:seed-defaults` is named `Admin`, not `Administrador`. `PTAH_ADMIN_NAME`
+  changes it.
+
 ## [0.1.3] - 2026-12-28
 
 ### Changed

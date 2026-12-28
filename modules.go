@@ -83,7 +83,7 @@ func modulesFrom(env *config.Env) ModulesConfig {
 		AuditDenied:       env.Bool("PTAH_PERMISSION_AUDIT_DENIED", true),
 		AuditMaster:       env.Bool("PTAH_PERMISSION_AUDIT_MASTER", false),
 		AuditDays:         env.Int("PTAH_PERMISSION_AUDIT_RETENTION_DAYS", 90),
-		AdminName:         env.String("PTAH_ADMIN_NAME", "Administrador"),
+		AdminName:         env.String("PTAH_ADMIN_NAME", "Admin"),
 		AdminEmail:        env.String("PTAH_ADMIN_EMAIL", "admin@admin.com"),
 		AdminPassword:     env.String("PTAH_ADMIN_PASSWORD", ""),
 		StructureEditor:   env.Bool("PTAH_STRUCTURE_EDITOR", false),
