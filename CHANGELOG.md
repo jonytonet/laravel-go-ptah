@@ -8,6 +8,8 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Changed
 
 - **Fewer queries per request.** The config of a screen is read once per request, and the menu reads
