@@ -156,10 +156,14 @@ func (f *goFile) removeLine(n ast.Node) {
 }
 
 // addTo adds an entry at the end of a list, on its own line. last is the end of
-// the last item, and closing the bracket; they are the same in an empty list.
+// the last item, or NoPos in an empty list, and closing the bracket.
 func (f *goFile) addTo(last, closing gotoken.Pos, entry string) {
+	empty := !last.IsValid()
+	if empty {
+		last = closing
+	}
 	between := f.source[f.offset(last):f.offset(closing)]
-	if last != closing && !strings.HasPrefix(strings.TrimLeft(between, " \t"), ",") {
+	if !empty && !strings.HasPrefix(strings.TrimLeft(between, " \t"), ",") {
 		f.insert(last, ",")
 	}
 	if !strings.Contains(between, "\n") {
@@ -169,7 +173,7 @@ func (f *goFile) addTo(last, closing gotoken.Pos, entry string) {
 }
 
 func (f *goFile) addToLiteral(list *ast.CompositeLit, entry string) {
-	last := list.Rbrace
+	last := gotoken.NoPos
 	if n := len(list.Elts); n > 0 {
 		last = list.Elts[n-1].End()
 	}

@@ -111,6 +111,15 @@ func (w workshop) migration(name string) string {
 	return "database/migrations/" + filepath.Base(found[0])
 }
 
+// An application that lists another package, on one line.
+func TestForgeBesidesAnotherPackage(t *testing.T) {
+	w := newWorkshop(t)
+	app := strings.Replace(w.read("bootstrap/app.go"), "\t\"github.com/jonytonet/laravel-go-ptah\"\n", "", 1)
+	w.write("bootstrap/app.go", strings.Replace(app, "{ptah.New()}", "{other.Package()}", 1))
+	w.run("ptah:install --skip-npm")
+	w.has("bootstrap/app.go", "other.Package(),", "screens.Package(),", `"shop/screens"`)
+}
+
 func TestInstallAndForge(t *testing.T) {
 	w := newWorkshop(t)
 	w.run("ptah:install --skip-npm")
