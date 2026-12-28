@@ -10,6 +10,8 @@
 configured in the database instead of written by hand, and users of ptah for PHP or for Rust who move
 an application, or a part of it, to Go. Their screen configs carry over as they are.
 
+Website: [jonytonet.github.io/ptah](https://jonytonet.github.io/ptah/#go)
+
 > **Status: beta (0.1.x).** The Go API of the package can change in a minor release. The screen config
 > and the HTTP contract are the ones of the PHP package, and are the stable part.
 
