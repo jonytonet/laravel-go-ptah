@@ -8,6 +8,18 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- **Two people on the same record no longer erase each other's changes**, as in ptah PHP 1.72.0. Changes
+  to different fields are both kept, and a message names the fields. When both changed the same field
+  nothing is saved: the form shows both values, who changed it and when, and asks which one to keep. It is
+  **on by default**: `PTAH_CRUD_CONFLICT_CHECK=false` turns it off for every screen, and
+  `conflictCheck.enabled` for one screen. The form needs `@ptah-ui/kit` 0.3; with an older kit it saves as
+  before. `ptah:install` now asks for this version of the kit.
+- **Kanban: a card that another person already moved is not moved again.** The board says so and reloads.
+
 ## [0.1.4] - 2026-12-28
 
 ### Fixed

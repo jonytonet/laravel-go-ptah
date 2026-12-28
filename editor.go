@@ -26,7 +26,7 @@ var editorSettings = []struct {
 	{"cacheEnabled", true}, {"cacheTtl", int64(300)},
 	{"exportAsyncThreshold", int64(1000)}, {"exportMaxRows", int64(10000)}, {"exportOrientation", "landscape"},
 	{"broadcastEnabled", false}, {"broadcastChannel", ""}, {"broadcastEvent", ""}, {"broadcastType", "public"}, {"broadcastPerCompany", false},
-	{"featureImport", false}, {"featureImportMode", "create"}, {"featureImportKey", ""}, {"featureFormDraft", false},
+	{"featureImport", false}, {"featureImportMode", "create"}, {"featureImportKey", ""}, {"featureFormDraft", false}, {"featureConflictCheck", true},
 	{"featureHistory", true}, {"featureAttachments", true}, {"kanbanField", ""}, {"calendarStart", ""}, {"calendarEnd", ""},
 	{"permissionCreate", ""}, {"permissionEdit", ""}, {"permissionDelete", ""}, {"permissionExport", ""}, {"permissionRestore", ""},
 	{"permissionIdentifier", ""}, {"showCreateButton", true}, {"showEditButton", true}, {"showDeleteButton", true}, {"showTrashButton", true},
@@ -44,8 +44,9 @@ type editor struct {
 	// editing is the index it changes, or -1.
 	form    map[string]any
 	editing int64
-	// draftDefault is Config.FormDraft; hasID is false for a table without id.
-	draftDefault, hasID bool
+	// draftDefault is Config.FormDraft, and conflictDefault Config.ConflictCheck;
+	// hasID is false for a table without id.
+	draftDefault, conflictDefault, hasID bool
 	// yes and no are the texts of a new boolean column.
 	yes, no string
 	// joinProblem is the table addJoin refused, for having it already.
@@ -100,8 +101,8 @@ func oneOf(text string, valid []string) string {
 }
 
 // newEditor opens the stored config, which is nil for a new screen.
-func newEditor(table string, stored map[string]any, draftDefault, hasID bool) *editor {
-	ed := &editor{entity: modelOfTable(table), lists: map[string][]any{}, settings: object{}, editing: -1, draftDefault: draftDefault, hasID: hasID}
+func newEditor(table string, stored map[string]any, draftDefault, conflictDefault, hasID bool) *editor {
+	ed := &editor{entity: modelOfTable(table), lists: map[string][]any{}, settings: object{}, editing: -1, draftDefault: draftDefault, conflictDefault: conflictDefault, hasID: hasID}
 	for _, s := range editorSettings {
 		ed.settings[s.name] = s.value
 	}
@@ -199,6 +200,8 @@ func (ed *editor) load(cfg map[string]any) {
 	set("featureAttachments", !isBoolFalse(section("attachments")("enabled")))
 	draft := section("formDraft")("enabled")
 	set("featureFormDraft", draft == true || draft == nil && ed.draftDefault)
+	conflicts := section("conflictCheck")("enabled")
+	set("featureConflictCheck", conflicts != nil && !phpEmpty(conflicts) || conflicts == nil && ed.conflictDefault)
 	copyText(asMap(cfg["kanbanConfig"]), map[string]string{"kanbanField": "field"})
 	copyText(asMap(cfg["calendarConfig"]), map[string]string{"calendarStart": "start", "calendarEnd": "end"})
 
@@ -708,6 +711,10 @@ func (ed *editor) build(existing map[string]any) map[string]any {
 		over("formDraft", object{"enabled": on("featureFormDraft")})
 	} else if len(draft) == 0 {
 		out["formDraft"] = nil
+	}
+	out["conflictCheck"] = nil
+	if _, decided := asMap(existing["conflictCheck"])["enabled"]; decided || on("featureConflictCheck") != ed.conflictDefault {
+		out["conflictCheck"] = object{"enabled": on("featureConflictCheck")}
 	}
 	out["kanbanConfig"], out["calendarConfig"] = nil, nil
 	if field := ed.text("kanbanField"); field != "" {

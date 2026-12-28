@@ -72,7 +72,7 @@ Without that module, create the user with a seeder of yours. After the install, 
   totals, group breaks, cards on a phone, columns and density per person, trash, bulk actions, row
   actions, row styles, and cells such as badge, progress, rating, and QR code
 - **Form**: searchable dropdowns with cascade, masks, computed fields, validation,
-  uploads, drafts, duplicate
+  uploads, drafts, duplicate, and a warning when two people edit the same record
 - **Views**: kanban, calendar, master and detail, history of each record, attachments
 - **Data**: Excel, PDF, and print, in the request or in a queue; CSV and Excel import with a review
 - **Visual config editor**, and the same thing from the command line
@@ -328,6 +328,7 @@ Reports.layout = ptahLayout;
 | `PTAH_CRUD_FILTER_PANEL` | `accordion` | `modal`: filters open in a dialog |
 | `PTAH_CRUD_ROW_ACTIONS` | `merged` | `columns`: row actions in their own columns |
 | `PTAH_CRUD_FORM_DRAFT` | `false` | Form draft on screens without `formDraft.enabled` |
+| `PTAH_CRUD_CONFLICT_CHECK` | `true` | Two people on the same record, on screens without `conflictCheck.enabled` |
 | `PTAH_MASK_PRESETS` | (empty) | Mask presets on (`br`: cpf, cnpj, document, cep, phone, plate, pis, state registration) |
 | `PTAH_EXPORT_DISK` / `_PATH` | `local` / `ptah-exports` | Where queued exports are written |
 | `PTAH_EXPORT_TTL_HOURS` | `48` | How long a finished file stays (and the age `ptah:export-prune` clears) |

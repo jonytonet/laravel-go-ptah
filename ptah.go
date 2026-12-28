@@ -45,6 +45,10 @@ type Config struct {
 	// FormDraft keeps in the browser what a person typed in a form they closed,
 	// in the screens whose config does not say. PTAH_CRUD_FORM_DRAFT sets it.
 	FormDraft bool
+	// ConflictCheck keeps what another person changed in a record while its form
+	// was open, and asks when both changed the same field, in the screens whose
+	// config does not say. PTAH_CRUD_CONFLICT_CHECK sets it.
+	ConflictCheck bool
 	// AttachmentDisk is a private disk. PTAH_ATTACHMENTS_DISK sets it.
 	AttachmentDisk string
 	// AttachmentMaxKB is the largest attached file. PTAH_ATTACHMENTS_MAX_KB sets
@@ -73,7 +77,7 @@ type Config struct {
 }
 
 // Version is the version of the package.
-const Version = "0.1.4"
+const Version = "0.2.0"
 
 // Ptah is the package. Configure it with its methods, then list it in
 // laravel.Options.Packages.
@@ -171,6 +175,7 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		RowActions:      env.String("PTAH_CRUD_ROW_ACTIONS", "merged"),
 		MaskPresets:     strings.Split(env.String("PTAH_MASK_PRESETS", ""), ","),
 		FormDraft:       env.Bool("PTAH_CRUD_FORM_DRAFT", false),
+		ConflictCheck:   env.Bool("PTAH_CRUD_CONFLICT_CHECK", true),
 		AttachmentDisk:  env.String("PTAH_ATTACHMENTS_DISK", "local"),
 		AttachmentMaxKB: int64(env.Int("PTAH_ATTACHMENTS_MAX_KB", 10240)),
 		AttachmentTypes: env.String("PTAH_ATTACHMENTS_MIMES", defaultAttachments),

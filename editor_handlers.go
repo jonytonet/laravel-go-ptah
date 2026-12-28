@@ -221,7 +221,7 @@ func (p *Ptah) editorOf(ctx context.Context, s *Screen) (*editor, error) {
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
-	ed := newEditor(s.table, stored, p.cfg.FormDraft, hasID)
+	ed := newEditor(s.table, stored, p.cfg.FormDraft, p.cfg.ConflictCheck, hasID)
 	ed.yes, ed.no = p.t("bool_yes"), p.t("bool_no")
 	return ed, nil
 }

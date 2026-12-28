@@ -38,6 +38,11 @@ func (e *engine) hookContext(r *web.Request) *HookContext {
 // the history. stored reports whether the record reached the database; the
 // error of an After hook comes after that.
 func (e *engine) put(r *web.Request, data, current Record) (id any, redirect string, stored bool, err error) {
+	return e.putChecked(r, data, current, nil)
+}
+
+// putChecked is put with a last look at the record, locked, before the write.
+func (e *engine) putChecked(r *web.Request, data, current Record, check func(now Record, values *assignments) error) (id any, redirect string, stored bool, err error) {
 	h, hooks := e.hookContext(r), e.screen.hooks
 	if hooks == nil {
 		hooks = &Hooks{}
@@ -68,7 +73,12 @@ func (e *engine) put(r *web.Request, data, current Record) (id any, redirect str
 			return nil, "", false, err
 		}
 	}
-	if id, err = e.write(r, values, current); err != nil {
+	if check != nil && current != nil {
+		id, err = e.writeUnlessMoved(r, values, current, check)
+	} else {
+		id, err = e.write(r, values, current)
+	}
+	if err != nil {
 		return nil, "", false, err
 	}
 	if recorded || rules != nil {

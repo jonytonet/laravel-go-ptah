@@ -259,7 +259,8 @@ func (p *Ptah) moveCard(r *web.Request) *web.Response {
 	refuse := func(text, level string) *web.Response {
 		return unprocessable(object{"ok": false, "messages": []any{object{"text": text, "level": level}}})
 	}
-	given := requestBody(r)["value"]
+	body := requestBody(r)
+	given := body["value"]
 	_, isFloat := given.(float64)
 	value := scalarText(given)
 	isOption := func(value string) bool {
@@ -283,6 +284,10 @@ func (p *Ptah) moveCard(r *web.Request) *web.Response {
 	from := scalarText(record[field])
 	if !isOption(from) {
 		from = kanbanOther
+	}
+	// The column the person saw the card in: somebody else may have moved it.
+	if seen := body["from"]; seen != nil && isScalar(seen) && scalarText(seen) != from && e.conflictCheckEnabled() {
+		return refuse(p.t("kanban_already_moved"), "warn")
 	}
 	if !slices.Contains(asList(e.kanbanTargets().values[from]), any(value)) {
 		return refuse(firstFilled(e.board("kanbanConfig", "lockedMessage"), p.t("kanban_move_not_allowed")), "warn")

@@ -76,6 +76,8 @@ func (e *engine) recordBy(ctx context.Context, field, text string) (Record, erro
 type opened struct {
 	data             map[string]any
 	labels, previews map[string]any
+	// base are the fingerprints of an edit.
+	base *ordered
 }
 
 func (e *engine) openForm(ctx context.Context, data map[string]any, record Record) (*opened, error) {
@@ -104,10 +106,14 @@ func (e *engine) openForm(ctx context.Context, data map[string]any, record Recor
 }
 
 func (e *engine) respondForm(form *opened, editing bool) *web.Response {
-	return respond(object{
+	out := object{
 		"data": form.data, "labels": form.labels, "previews": form.previews,
 		"title": e.app.formTitle(e.cfg, editing), "subtitle": e.app.formSubtitle(e.cfg, editing),
-	})
+	}
+	if form.base != nil && len(form.base.keys) > 0 {
+		out["base"] = *form.base
+	}
+	return respond(out)
 }
 
 // formData are the values of a record as the inputs take them. A password, or
@@ -281,6 +287,7 @@ func (p *Ptah) showRecord(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	form.base = e.base(record)
 	return e.respondForm(form, true)
 }
 
@@ -366,36 +373,59 @@ func (p *Ptah) createRecord(r *web.Request) *web.Response {
 }
 
 func (p *Ptah) updateRecord(r *web.Request) *web.Response {
-	e, record, err := p.prepareRecord(r, Update, "update")
+	e, err := p.prepare(r, Update, "update")
 	if err != nil {
 		return web.Fail(err)
+	}
+	record, err := e.record(r, r.PathValue("id"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if record == nil {
+		// The form was open and the record went away: say it on the form.
+		if body, err := submission(r); err == nil && len(body.base) > 0 {
+			return p.respondGone()
+		}
+		return web.Fail(notFound())
 	}
 	return e.save(r, record)
 }
 
-// submission reads the body: JSON with data, or a multipart form with data as
-// JSON text and files[field].
-func submission(r *web.Request) (data map[string]any, files map[string]*web.Upload, err error) {
-	var sent any
+// submitted is what a form sends. base is what it opened with.
+type submitted struct {
+	data, base map[string]any
+	files      map[string]*web.Upload
+}
+
+// submission reads the body: JSON with data and base, or a multipart form with
+// both as JSON text and files[field].
+func submission(r *web.Request) (body submitted, err error) {
+	var sent, base any
 	if strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data") {
 		form, err := r.Bind[struct {
 			Data  string                 `json:"data"`
+			Base  string                 `json:"base"`
 			Files map[string]*web.Upload `json:"files"`
 		}]()
 		if err != nil {
-			return nil, nil, err
+			return body, err
 		}
-		sent, files = form.Data, form.Files
+		sent, base, body.files = form.Data, form.Base, form.Files
 	} else {
-		sent = requestBody(r)["data"]
+		given := requestBody(r)
+		sent, base = given["data"], given["base"]
 	}
-	if text, ok := sent.(string); ok {
-		sent, _ = decodeJSON([]byte(text))
+	read := func(v any) map[string]any {
+		if text, ok := v.(string); ok {
+			v, _ = decodeJSON([]byte(text))
+		}
+		return asMap(v)
 	}
-	if data = asMap(sent); data == nil {
-		data = map[string]any{}
+	body.data, body.base = read(sent), read(base)
+	if body.data == nil {
+		body.data = map[string]any{}
 	}
-	return data, files, nil
+	return body, nil
 }
 
 func refused(errors map[string]any) *web.Response {
@@ -429,10 +459,11 @@ func (e *engine) hookErrors(h *HookContext, hook string, err error) map[string]a
 // save creates a record, or changes current.
 func (e *engine) save(r *web.Request, current Record) *web.Response {
 	editing := current != nil
-	sent, uploads, err := submission(r)
+	body, err := submission(r)
 	if err != nil {
 		return web.Fail(err)
 	}
+	sent, uploads := body.data, body.files
 	var writable []*column
 	for _, c := range e.cfg.form() {
 		if c.saved() {
@@ -443,6 +474,16 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 	for _, c := range writable {
 		if file := uploads[c.field]; file != nil && c.isFile() {
 			files[c.field] = file
+		}
+	}
+
+	// What another person changed since the form opened comes first.
+	watching := editing && len(body.base) > 0 && e.conflictCheckEnabled()
+	uploaded := func(field string) bool { return files[field] != nil }
+	kept := &conflictError{}
+	if watching {
+		if kept = e.reconcile(body.base, sent, uploaded, current); len(kept.conflicts) > 0 {
+			return e.respondConflict(r, kept)
 		}
 	}
 
@@ -520,7 +561,25 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 		}
 	}
 
-	id, target, wasStored, err := e.put(r, data, current)
+	var check func(now Record, values *assignments) error
+	if watching {
+		opened := map[string]any{}
+		for _, field := range e.base(current).keys {
+			opened[field] = e.base(current).values[field]
+		}
+		check = func(now Record, values *assignments) error {
+			late := e.reconcile(opened, maps.Clone(sent), uploaded, now)
+			if len(late.conflicts) > 0 {
+				return late
+			}
+			for _, x := range late.merged {
+				values.drop(x.column.field)
+			}
+			kept.merged, kept.record = append(kept.merged, late.merged...), now
+			return nil
+		}
+	}
+	id, target, wasStored, err := e.putChecked(r, data, current, check)
 	if !wasStored {
 		discard()
 	}
@@ -534,7 +593,13 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 	}
 	var failure *hookFailure
 	var unfit valueProblems
+	var moved *conflictError
+	var gone goneError
 	switch {
+	case errors.As(err, &moved):
+		return e.respondConflict(r, moved)
+	case errors.As(err, &gone):
+		return e.app.respondGone()
 	case errors.As(err, &failure):
 		return refused(e.hookErrors(e.hookContext(r), failure.hook, failure.err))
 	case errors.As(err, &unfit):
@@ -555,10 +620,15 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 	if editing {
 		status = http.StatusOK
 	}
-	return respond(object{
-		"ok": true, "id": id, "errors": object{}, "redirect": redirect,
-		"messages": []any{object{"text": e.app.t("toast_saved"), "level": "success"}},
-	}).WithStatus(status)
+	messages := []any{object{"text": e.app.t("toast_saved"), "level": "success"}}
+	if len(kept.merged) > 0 {
+		message, err := e.mergedMessage(r, kept)
+		if err != nil {
+			return web.Fail(err)
+		}
+		messages = append(messages, message)
+	}
+	return respond(object{"ok": true, "id": id, "errors": object{}, "redirect": redirect, "messages": messages}).WithStatus(status)
 }
 
 // problems are the errors of the form, one per field.

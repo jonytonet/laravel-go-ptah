@@ -27,6 +27,10 @@ func (a assignments) has(column string) bool {
 	return slices.ContainsFunc(a, func(x assignment) bool { return x.column == column })
 }
 
+func (a *assignments) drop(column string) {
+	*a = slices.DeleteFunc(*a, func(x assignment) bool { return x.column == column })
+}
+
 func insertInto(table string, values assignments) fragment {
 	if len(values) == 0 {
 		return frag("insert into " + quote(table) + " default values")
