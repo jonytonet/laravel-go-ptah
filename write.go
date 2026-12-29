@@ -5,8 +5,10 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"slices"
 
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 )
 
@@ -73,10 +75,27 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 			return nil, "", false, err
 		}
 	}
-	if check != nil && current != nil {
-		id, err = e.writeUnlessMoved(r, values, current, check)
+	write := func(ctx context.Context) error {
+		if check != nil && current != nil {
+			id, err = e.writeUnlessMoved(ctx, values, current, check)
+		} else {
+			id, err = e.write(ctx, values, current)
+		}
+		return err
+	}
+	var links ordered
+	if slices.ContainsFunc(e.cfg.form(), (*column).isLinks) {
+		// The record and its links are stored together, or none is.
+		err = db.Transaction(r, func(ctx context.Context) error {
+			if err := write(ctx); err != nil {
+				return err
+			}
+			var err error
+			links, err = e.saveLinks(ctx, id, data)
+			return err
+		})
 	} else {
-		id, err = e.write(r, values, current)
+		err = write(r)
 	}
 	if err != nil {
 		return nil, "", false, err
@@ -86,13 +105,19 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 		if err != nil {
 			return id, "", true, err
 		}
-		changed := current == nil || len(e.changes(before, after).keys) > 0
+		changed := current == nil || len(e.changes(before, after).keys) > 0 || len(links.keys) > 0
 		written := maps.Clone(after)
 		if current == nil {
 			maps.DeleteFunc(written, func(field string, _ any) bool { return !values.has(field) })
 		}
 		if recorded && changed {
-			e.recordHistory(r, id, event, e.changes(before, written))
+			changes := e.changes(before, written)
+			for _, field := range links.keys {
+				if !e.cfg.isHidden(field) {
+					changes.set(field, links.values[field])
+				}
+			}
+			e.recordHistory(r, id, event, changes)
 		}
 		if changed {
 			e.tell(r, rules, after)

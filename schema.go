@@ -146,7 +146,7 @@ func (p *Ptah) formFields(cfg *screenConfig) []any {
 }
 
 func (cfg *screenConfig) dropdown(c *column) any {
-	if c.kind != "searchdropdown" {
+	if c.kind != "searchdropdown" && !c.isLinks() {
 		return nil
 	}
 	parent := c.text("colsSDDependsOn")

@@ -101,7 +101,15 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 		}
 		value = text
 	}
-	html := p.render(renderer, c, value, row)
+	if c.isLinks() && renderer != "" {
+		value = linkText(value)
+	}
+	var html string
+	if c.isLinks() && renderer == "" {
+		html = linkHTML(value, c.whole)
+	} else {
+		html = p.render(renderer, c, value, row)
+	}
 
 	icon, style, class := c.text("colsCellIcon"), c.text("colsCellStyle"), c.text("colsCellClass")
 	if icon != "" {

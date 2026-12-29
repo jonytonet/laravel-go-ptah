@@ -19,7 +19,8 @@ import (
 var columnOptions = []struct{ name, key string }{
 	{"label", "colsNomeLogico"}, {"placeholder", "colsPlaceholder"}, {"default", "colsDefaultValue"}, {"align", "colsAlign"},
 	{"renderer", "colsRenderer"}, {"mask", "colsMask"}, {"relation", "colsRelacao"}, {"relation_display", "colsRelacaoExibe"},
-	{"relation_nested", "colsRelacaoNested"}, {"relation_link", "colsRelacaoLink"}, {"repeater", "colsRepeater"}, {"repeater_min", "colsRepeaterMin"}, {"repeater_max", "colsRepeaterMax"}, {"min_width", "colsMinWidth"}, {"cell_style", "colsCellStyle"}, {"cell_class", "colsCellClass"},
+	{"relation_nested", "colsRelacaoNested"}, {"relation_link", "colsRelacaoLink"}, {"repeater", "colsRepeater"}, {"repeater_min", "colsRepeaterMin"}, {"repeater_max", "colsRepeaterMax"},
+	{"pivot", "colsPivotTable"}, {"pivot_foreign", "colsPivotForeign"}, {"pivot_related", "colsPivotRelated"}, {"min_width", "colsMinWidth"}, {"cell_style", "colsCellStyle"}, {"cell_class", "colsCellClass"},
 	{"cell_icon", "colsCellIcon"}, {"source", "colsSource"}, {"method", "colsMetodoCustom"}, {"method_raw", "colsMetodoRaw"},
 	{"order_by", "colsOrderBy"}, {"permission", "colsPermission"}, {"sd_mode", "colsSDMode"}, {"sd_model", "colsSDModel"},
 	{"sd_service", "colsSDService"}, {"sd_service_method", "colsSDServiceMethod"}, {"sd_value", "colsSDValor"}, {"sd_label", "colsSDLabel"},
@@ -49,7 +50,7 @@ var (
 		"colsAlign", "colsCellClass", "colsCellIcon", "colsCellStyle", "colsCss", "colsDefaultValue", "colsEditableForm", "colsFilterMultiple",
 		"colsFilterType", "colsFormBlock", "colsGravar", "colsHelpText", "colsHelper", "colsIsFilterable", "colsMask", "colsMaskEmpty",
 		"colsMaskTransform", "colsMetodoCustom", "colsMetodoRaw", "colsMinWidth", "colsNomeFisico", "colsNomeLogico", "colsOnChange",
-		"colsOperator", "colsOrderBy", "colsPermission", "colsPlaceholder", "colsReadonly", "colsRelacao", "colsRelacaoBusca",
+		"colsOperator", "colsOrderBy", "colsPermission", "colsPivotForeign", "colsPivotRelated", "colsPivotTable", "colsPlaceholder", "colsReadonly", "colsRelacao", "colsRelacaoBusca",
 		"colsRelacaoExibe", "colsRelacaoLink", "colsRelacaoNested", "colsRenderer", "colsRendererBadges", "colsRendererBoolFalse", "colsRendererBoolTrue",
 		"colsRendererColor", "colsRendererCents", "colsRendererCurrency", "colsRendererDecimals", "colsRendererDurationUnit",
 		"colsRendererFormat", "colsRendererImageHeight", "colsRendererImageWidth", "colsRendererLinkLabel", "colsRendererLinkNewTab",

@@ -162,6 +162,25 @@ func (c *column) repeaterRows(value any) []any {
 	return rows
 }
 
+// repeaterStored is the lines as the database keeps them: a text column shows
+// the fields in the order of the config. No line is null, when the column
+// accepts it.
+func (c *column) repeaterStored(value any) any {
+	fields, _, _ := c.repeater()
+	keys := make([]string, len(fields))
+	for i, f := range fields {
+		keys[i] = f.name
+	}
+	rows := []any{}
+	for _, row := range asList(value) {
+		rows = append(rows, ordered{keys, asMap(row)})
+	}
+	if len(rows) == 0 && c.nullable {
+		return nil
+	}
+	return rows
+}
+
 func (f repeaterField) cell(value any) any {
 	text := ""
 	if isScalar(value) {

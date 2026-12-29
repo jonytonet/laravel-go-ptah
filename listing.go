@@ -71,6 +71,9 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 			if c.isRepeater() {
 				value = c.repeaterText(value)
 			}
+			if c.isLinks() {
+				value = linkText(value)
+			}
 			if c.kind == "password" || !isScalar(value) {
 				value = nil
 			}
@@ -159,6 +162,9 @@ func (e *engine) relationValues(ctx context.Context, cols []*column, rows []Reco
 	out := shownValues{}
 	if len(rows) == 0 {
 		return out, nil
+	}
+	if err := e.readLinks(ctx, cols, rows); err != nil {
+		return nil, err
 	}
 	for _, c := range cols {
 		path, shown, _ := c.relation()

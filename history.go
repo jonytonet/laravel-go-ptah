@@ -178,6 +178,9 @@ func (p *Ptah) historyValue(c *column, v any) string {
 	if c.isRepeater() {
 		v = c.repeaterText(v)
 	}
+	if c.isLinks() {
+		v = linkText(v)
+	}
 	if v == nil || v == "" {
 		return "—"
 	}

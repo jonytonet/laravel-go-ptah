@@ -170,7 +170,11 @@ func (e *engine) filteredQuery(ctx context.Context) (query, error) {
 		}
 		q.where = append(q.where, conditions...)
 	}
-	q.where = append(q.where, e.quickDateCondition(ctx))
+	links, err := e.linkConditions(ctx)
+	if err != nil {
+		return q, err
+	}
+	q.where = append(append(q.where, links...), e.quickDateCondition(ctx))
 	return q, nil
 }
 
@@ -264,7 +268,7 @@ func (e *engine) panelFilters(ctx context.Context) ([]filter, error) {
 	var out []filter
 	for _, c := range e.cfg.cols {
 		_, inLink := e.linkFilters[c.field]
-		if e.cfg.find(c.field) != c || !e.filterable(c.field) || inLink || slices.Contains(custom, c.field) {
+		if e.cfg.find(c.field) != c || !e.filterable(c.field) || inLink || c.isLinks() || slices.Contains(custom, c.field) {
 			continue
 		}
 		op, _ := e.operators[c.field].(string)
@@ -280,7 +284,9 @@ func (e *engine) panelFilters(ctx context.Context) ([]filter, error) {
 			continue
 		}
 		f := filter{place: place{column: field}, value: value, op: op, kind: inferKind(field, value), or: textAt(row, "logic") == "OR"}
-		if c := e.cfg.find(field); c.cents() {
+		if c := e.cfg.find(field); c.isLinks() {
+			continue
+		} else if c.cents() {
 			cents, ok := toCents(value, c.text("colsRendererCurrency"))
 			if !ok {
 				continue

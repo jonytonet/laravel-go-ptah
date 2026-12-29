@@ -55,7 +55,7 @@ func (e *engine) readRelationPages(r *web.Request) error {
 
 func (e *engine) relationLink(c *column, key any, html string) string {
 	page := e.relationPages[c.text("colsRelacaoLink")]
-	if page == "" || !isScalar(key) || strings.TrimSpace(markupInText.ReplaceAllString(html, "")) == "" || strings.Contains(strings.ToLower(html), "<a ") {
+	if page == "" || c.isLinks() || !isScalar(key) || strings.TrimSpace(markupInText.ReplaceAllString(html, "")) == "" || strings.Contains(strings.ToLower(html), "<a ") {
 		return html
 	}
 	id := scalarText(key)

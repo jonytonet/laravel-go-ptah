@@ -54,7 +54,7 @@ func (e *engine) importEnabled() bool {
 // stored as it came, so it stays out.
 func (e *engine) importColumns() []*column {
 	return slices.DeleteFunc(e.cfg.form(), func(c *column) bool {
-		return !c.saved() || c.kind == "image" || c.isRepeater() || e.hidden(c.field) || e.cfg.writeOnly(c)
+		return !c.saved() || c.kind == "image" || c.isRepeater() || c.isLinks() || e.hidden(c.field) || e.cfg.writeOnly(c)
 	})
 }
 

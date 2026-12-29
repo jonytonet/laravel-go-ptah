@@ -13,7 +13,7 @@ import (
 
 var (
 	configKinds = []string{
-		"text", "textarea", "richtext", "repeater", "number", "date", "datetime", "select", "searchdropdown", "boolean", "file", "image", "color", "time",
+		"text", "textarea", "richtext", "repeater", "number", "date", "datetime", "select", "searchdropdown", "manytomany", "boolean", "file", "image", "color", "time",
 		"datetime-local", "range", "email", "url", "tel", "password",
 	}
 	configRenderers = []string{
@@ -188,6 +188,10 @@ func checkColumn(c map[string]any, path string) *configError {
 				return &configError{message: fmt.Sprintf("The list \"%s\" has a mistake: %s", field, problem), path: path + ".colsRepeater", section: "cols", field: field}
 			case len(fields) == 0:
 				return missingDependency(path+".colsRepeater", field, "colsRepeater")
+			}
+		case kind == "manytomany":
+			if missing, ok := isLinksColumn(c); !ok {
+				return missingDependency(path+"."+missing, field, missing)
 			}
 		case kind == "searchdropdown" && phpEmpty(c["colsSDModel"]) && phpEmpty(c["colsSDService"]):
 			return missingDependency(path, field, "colsSDModel or colsSDService")

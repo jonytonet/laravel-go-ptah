@@ -155,6 +155,8 @@ func (e *engine) filterDefinitions() (columns, custom []object) {
 		switch {
 		case kind == "date", kind == "number", kind == "searchdropdown", kind == "select" && options != nil:
 			return kind
+		case kind == "manytomany":
+			return "searchdropdown"
 		}
 		return "text"
 	}

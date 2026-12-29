@@ -68,6 +68,9 @@ func (e *engine) recordBy(ctx context.Context, field, text string) (Record, erro
 	for _, field := range e.cfg.denied {
 		delete(record, field)
 	}
+	if err == nil && record != nil {
+		err = e.readLinks(ctx, e.cfg.form(), []Record{record})
+	}
 	return record, err
 }
 
@@ -542,9 +545,13 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 			data[c.field] = hashed
 			continue
 		}
+		if c.isLinks() {
+			data[c.field] = value
+			continue
+		}
 		data[c.field] = e.app.storedValue(c, value)
-		if c.isRepeater() && c.nullable && len(asList(value)) == 0 {
-			data[c.field] = nil
+		if c.isRepeater() {
+			data[c.field] = c.repeaterStored(value)
 		}
 	}
 
@@ -579,6 +586,9 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 			}
 			for _, x := range late.merged {
 				values.drop(x.column.field)
+				if x.column.isLinks() {
+					delete(data, x.column.field)
+				}
 			}
 			kept.merged, kept.record = append(kept.merged, late.merged...), now
 			return nil
@@ -638,8 +648,16 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 
 // problems are the errors of the form, one per field.
 func (e *engine) problems(ctx context.Context, cols []*column, checked, merged map[string]any, files map[string]*web.Upload, current Record) (map[string]any, error) {
-	errors := e.app.validate(ctx, slices.DeleteFunc(slices.Clone(cols), (*column).isRepeater), checked)
+	lists := func(c *column) bool { return c.isRepeater() || c.isLinks() }
+	errors := e.app.validate(ctx, slices.DeleteFunc(slices.Clone(cols), lists), checked)
 	for _, c := range cols {
+		if c.isLinks() {
+			if problem, err := e.linkProblem(ctx, c, merged[c.field], current); err != nil {
+				return nil, err
+			} else if problem != "" {
+				errors[c.field] = problem
+			}
+		}
 		if !c.isRepeater() {
 			continue
 		}
@@ -677,11 +695,12 @@ func (e *engine) typed(data Record) (values assignments, problems map[string]any
 	problems = map[string]any{}
 	for _, field := range storedKeys(data) {
 		column := e.cfg.tableColumn(field)
-		if column == nil || field == "id" {
+		c := e.cfg.find(field)
+		if column == nil || field == "id" || c != nil && c.isLinks() {
 			continue
 		}
 		label, nullable := field, true
-		if c := e.cfg.find(field); c != nil && c.inForm() {
+		if c != nil && c.inForm() {
 			label, nullable = c.label, c.nullable
 		}
 		value, problem := e.app.columnFragment(data[field], column.dataType, nullable, label)

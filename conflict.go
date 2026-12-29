@@ -42,6 +42,11 @@ var decimalNumber = regexp.MustCompile(`^-?\d+\.\d+$`)
 
 func (e *engine) fingerprint(id any, c *column, value any) string {
 	text := ""
+	if c.isLinks() {
+		ids := linkValues(value)
+		slices.Sort(ids)
+		value = strings.Join(ids, ",")
+	}
 	switch {
 	case value == nil:
 	case isScalar(value):
@@ -289,6 +294,9 @@ func (e *engine) writeUnlessMoved(ctx context.Context, values assignments, curre
 		}
 		if now == nil || e.cfg.softDeletes() && now["deleted_at"] != nil {
 			return goneError{}
+		}
+		if err := e.readLinks(ctx, e.cfg.form(), []Record{now}); err != nil {
+			return err
 		}
 		if err := check(now, &values); err != nil {
 			return err

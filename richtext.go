@@ -275,6 +275,9 @@ func (cfg *screenConfig) tidy(data map[string]any, known bool) {
 		if value, given := data[c.field]; given && c.isRepeater() && (known || value != nil) {
 			data[c.field] = c.repeaterRows(value)
 		}
+		if value, given := data[c.field]; given && c.isLinks() && (known || value != nil) {
+			data[c.field] = linkItems(value)
+		}
 		if text, ok := data[c.field].(string); ok && c.kind == "richtext" {
 			data[c.field] = cleanRichText(text)
 		}

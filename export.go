@@ -470,6 +470,12 @@ func (e *engine) exportCell(c *column, row Record, related any) exportCell {
 		return textCell(phpString(related))
 	}
 	raw := row[c.field]
+	if c.isLinks() {
+		if text := linkText(raw); text != "" {
+			return textCell(text)
+		}
+		return exportCell{}
+	}
 	if raw == nil {
 		return exportCell{nil, "-"}
 	}

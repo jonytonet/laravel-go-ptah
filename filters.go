@@ -812,6 +812,10 @@ func linkFilters(raw any, allowed []string) map[string]any {
 func linkFilterList(captured map[string]any, find func(string) *column) []filter {
 	var out []filter
 	for _, field := range storedKeys(captured) {
+		// The links have their own condition.
+		if c := find(field); c != nil && c.isLinks() {
+			continue
+		}
 		op, value := textAt(captured[field], "op"), at(captured[field], "val")
 		sample := value
 		if items := asList(value); len(items) > 0 {

@@ -51,7 +51,7 @@ func (c *column) flag(key string) bool { return ptahBool(c.raw[key]) }
 
 // inForm reports the columns the form shows, read-only ones included.
 func (c *column) inForm() bool {
-	return c.real && !slices.Contains(automatic, c.field) && (isTrue(c.raw["colsReadonly"]) || c.writable && c.editable)
+	return (c.real || c.isLinks()) && !slices.Contains(automatic, c.field) && (isTrue(c.raw["colsReadonly"]) || c.writable && c.editable)
 }
 
 // saved reports the columns the form writes.
@@ -69,7 +69,7 @@ func (c *column) cents() bool {
 }
 
 func (c *column) multiple() bool {
-	return (c.kind == "select" || c.kind == "searchdropdown") && c.flag("colsFilterMultiple")
+	return (c.kind == "select" || c.kind == "searchdropdown" || c.isLinks()) && c.flag("colsFilterMultiple")
 }
 
 func (c *column) searchable() bool { return !isFalse(c.raw["colsSearchable"]) }
@@ -345,7 +345,14 @@ func configuredColumn(raw map[string]any, columns []tableColumn, aliases []strin
 		// The lines are JSON: there is nothing to sort or filter by.
 		c.sortable, c.filterable = false, false
 	}
-	if c.real {
+	if c.isLinks() {
+		if _, ok := isLinksColumn(raw); !ok {
+			return nil
+		}
+		// The links are rows of another table, even when this one has a column
+		// with the same name.
+		c.real, c.sortable, c.writable = false, false, !isFalse(raw["colsGravar"])
+	} else if c.real {
 		c.dataType, c.nullable = columns[i].dataType, columns[i].nullable
 		c.writable = !isFalse(raw["colsGravar"])
 	} else {

@@ -96,6 +96,7 @@ func (c *column) lookupSettings() lookupSettings {
 	if service, method := c.text("colsSDService"), c.text("colsSDServiceMethod"); s.target == "" && s.service && service != "" && method != "" {
 		s.target = strings.TrimRight(service, `\/`) + `\` + method
 	}
+	s.service = s.service && !c.isLinks()
 	return s
 }
 
@@ -220,18 +221,24 @@ func (e *engine) lookupScope(ctx context.Context, table string, c *column) ([]fr
 	return where, nil
 }
 
-// lookupCompany keeps the rows of the active company, or of none; empty when
-// the table has no company.
+// lookupCompany keeps the rows of the active company, or of none. A record in
+// the trash is never an option. It is empty when the table has neither.
 func (e *engine) lookupCompany(ctx context.Context, table string) (fragment, error) {
+	var alive fragment
+	if soft, err := e.scope.catalog.has(ctx, table, "deleted_at"); err != nil {
+		return fragment{}, err
+	} else if soft {
+		alive = frag(quote(table+".deleted_at") + " is null")
+	}
 	column := firstFilled(textAt(e.cfg.raw, "companyField"), "company_id")
 	if e.company == 0 || !isPlain(column) {
-		return fragment{}, nil
+		return alive, nil
 	}
 	if ok, err := e.scope.catalog.has(ctx, table, column); !ok || err != nil {
-		return fragment{}, err
+		return alive, err
 	}
 	name := quote(table + "." + column)
-	return frag(name+" = ? or "+name+" is null", e.company), nil
+	return allOf(alive, frag(name+" = ? or "+name+" is null", e.company)), nil
 }
 
 // lookup lists the options of a searchdropdown. given are the values of the
