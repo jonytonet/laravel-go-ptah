@@ -8,6 +8,8 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - **Several related records in one field.** `colsTipo: manytomany` links a record to many others through a
