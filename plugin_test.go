@@ -219,6 +219,9 @@ func TestFieldTypes(t *testing.T) {
 	if _, page := call(t, client, "GET", "customers?search=01001-000", nil); !strings.Contains(fmt.Sprint(page), "01001-000") {
 		t.Errorf("the listing shows it with the mask: %v", page)
 	}
+	if _, page := call(t, client, "GET", "customers?search=52998224725", nil); !strings.Contains(fmt.Sprint(page), "html:52998224725") {
+		t.Errorf("a value that is not valid stays as it is: %v", page)
+	}
 }
 
 func TestFieldTypeWithoutItsPlugin(t *testing.T) {

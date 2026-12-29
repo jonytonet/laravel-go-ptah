@@ -304,9 +304,11 @@ func (p *Ptah) typeOf(c *column) *FieldType {
 }
 
 // shownText is a stored value as the listing shows it, for the type of a plugin.
+// What is not valid for the type stays as it is: the mask would make an old CPF
+// look like a CNPJ.
 func (p *Ptah) shownText(c *column, text string) string {
 	switch kind := p.typeOf(c); {
-	case kind == nil || text == "":
+	case kind == nil || text == "" || kind.Valid != nil && kind.Valid(text) != "":
 		return text
 	case kind.Format != nil:
 		return kind.Format(text)
