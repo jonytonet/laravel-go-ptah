@@ -625,8 +625,18 @@ func inList(expr, kind string, items []any, negated bool) fragment {
 // quickPeriods are the shortcuts of the date filter, in the order of the panel.
 var quickPeriods = []any{"today", "yesterday", "last7", "last30", "week", "month", "lastMonth", "quarter", "year"}
 
-// quickRange is the first and the last day of a period; weeks start on Monday.
-func quickRange(period string, today time.Time) (from, to time.Time, ok bool) {
+// weekStart is the first day of the week of a day: Sunday in Brazil and Monday
+// in English, as in ptah PHP.
+func (p *Ptah) weekStart(day time.Time) time.Time {
+	back := int(day.Weekday())
+	if p.locale != "pt_BR" {
+		back = (back + 6) % 7
+	}
+	return day.AddDate(0, 0, -back)
+}
+
+// quickRange is the first and the last day of a period.
+func (p *Ptah) quickRange(period string, today time.Time) (from, to time.Time, ok bool) {
 	y, m, d := today.Date()
 	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 	from, to = day(y, m, d), day(y, m, d)
@@ -640,7 +650,7 @@ func quickRange(period string, today time.Time) (from, to time.Time, ok bool) {
 	case "last30":
 		from = day(y, m, d-30)
 	case "week":
-		from = day(y, m, d-(int(today.Weekday())+6)%7)
+		from = p.weekStart(from)
 		to = from.AddDate(0, 0, 6)
 	case "month":
 		from, to = day(y, m, 1), day(y, m+1, 0)

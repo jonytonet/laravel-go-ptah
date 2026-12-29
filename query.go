@@ -482,7 +482,7 @@ func (e *engine) quickDateCondition(ctx context.Context) fragment {
 	if e.quickDate == "" || c == nil || !isPlain(name) || !allowed || e.hidden(name) {
 		return fragment{}
 	}
-	from, to, ok := quickRange(e.quickDate, date.Now(ctx).UTC())
+	from, to, ok := e.app.quickRange(e.quickDate, date.Now(ctx).UTC())
 	if !ok {
 		return fragment{}
 	}

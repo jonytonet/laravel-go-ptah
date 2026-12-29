@@ -289,14 +289,23 @@ func TestWordsOfTheConvention(t *testing.T) {
 }
 
 func TestQuickRange(t *testing.T) {
+	p := &Ptah{locale: "en"}
 	today := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
 	for period, want := range map[string]string{"week": "2026-11-30", "lastMonth": "2026-11-01", "quarter": "2026-10-01", "last7": "2026-11-25"} {
-		if from, _, ok := quickRange(period, today); !ok || from.Format(time.DateOnly) != want {
+		if from, _, ok := p.quickRange(period, today); !ok || from.Format(time.DateOnly) != want {
 			t.Errorf("%s: got %v, want %s", period, from, want)
 		}
 	}
-	if _, _, ok := quickRange("x", today); ok {
+	if _, _, ok := p.quickRange("x", today); ok {
 		t.Error("x is not a period")
+	}
+	// In Brazil the week starts on Sunday.
+	p.locale = "pt_BR"
+	for day, want := range map[int]string{2: "2026-11-29 2026-12-05", 6: "2026-12-06 2026-12-12"} {
+		from, to, _ := p.quickRange("week", time.Date(2026, 12, day, 15, 0, 0, 0, time.UTC))
+		if got := from.Format(time.DateOnly) + " " + to.Format(time.DateOnly); got != want {
+			t.Errorf("day %d: got %s, want %s", day, got, want)
+		}
 	}
 }
 

@@ -175,12 +175,12 @@ func (s *widgetSource) between(ctx context.Context, column string, from, to time
 	return nil
 }
 
-func (s *widgetSource) inPeriod(ctx context.Context, w *Widget, today time.Time) error {
+func (p *Ptah) inPeriod(ctx context.Context, s *widgetSource, w *Widget, today time.Time) error {
 	period := firstFilled(w.Period, "all")
 	if period == "all" {
 		return nil
 	}
-	from, to, ok := quickRange(period, today)
+	from, to, ok := p.quickRange(period, today)
 	if !ok || !slices.Contains([]string{"today", "week", "month", "year"}, period) {
 		return wrongWidget("Unknown period %q (today, week, month, year, all).", period)
 	}
@@ -240,7 +240,7 @@ func (p *Ptah) statWidget(ctx context.Context, w *Widget, company int64, today t
 	if err != nil {
 		return nil, err
 	}
-	if err := s.inPeriod(ctx, w, today); err != nil {
+	if err := p.inPeriod(ctx, s, w, today); err != nil {
 		return nil, err
 	}
 	if _, err := w.amounts(s); err != nil {
@@ -265,8 +265,6 @@ func (p *Ptah) statWidget(ctx context.Context, w *Widget, company int64, today t
 	return object{"value": p.widgetNumber(raw, w.Format), "raw": raw}, nil
 }
 
-func monday(day time.Time) time.Time { return day.AddDate(0, 0, -(int(day.Weekday())+6)%7) }
-
 func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today time.Time) (object, error) {
 	group, days := firstFilled(w.Group, "day"), 30
 	if w.Days != 0 {
@@ -281,7 +279,7 @@ func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today 
 		from, step = today.AddDate(0, 0, 1-days), func(day time.Time) time.Time { return day.AddDate(0, 0, 1) }
 	case "week":
 		weeks := max(int(math.Round(float64(days)/7)), 2)
-		from, step, bucket = monday(today).AddDate(0, 0, -7*(weeks-1)), func(day time.Time) time.Time { return day.AddDate(0, 0, 7) }, monday
+		from, step, bucket = p.weekStart(today).AddDate(0, 0, -7*(weeks-1)), func(day time.Time) time.Time { return day.AddDate(0, 0, 7) }, p.weekStart
 	case "month":
 		months := max(int(math.Round(float64(days)/30.4375)), 2)
 		bucket = func(day time.Time) time.Time { return day.AddDate(0, 0, 1-day.Day()) }
@@ -372,7 +370,7 @@ func (p *Ptah) breakdownWidget(ctx context.Context, w *Widget, company int64, to
 	if err != nil {
 		return nil, err
 	}
-	if err := s.inPeriod(ctx, w, today); err != nil {
+	if err := p.inPeriod(ctx, s, w, today); err != nil {
 		return nil, err
 	}
 	amounts, err := w.amounts(s)
