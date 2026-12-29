@@ -133,7 +133,7 @@ var databaseKinds = map[string]string{
 
 // readTable describes a table that exists. What has no type here is a text.
 func (f *forged) readTable(ctx context.Context) error {
-	rows, err := selectRecords(ctx, frag(`select column_name::text as name, data_type::text as kind, is_nullable::text as nullable, column_default::text as fallback,
+	rows, err := describe(ctx, f.table, frag(`select column_name::text as name, data_type::text as kind, is_nullable::text as nullable, column_default::text as fallback,
 		character_maximum_length::bigint as size, numeric_precision::bigint as "precision", numeric_scale::bigint as scale
 		from information_schema.columns where table_schema = 'public' and table_name = ? order by ordinal_position`, f.table))
 	if err != nil {
@@ -169,7 +169,7 @@ func (f *forged) readTable(ctx context.Context) error {
 		f.fields = append(f.fields, field)
 	}
 	if len(f.fields) == 0 {
-		return fmt.Errorf("the table %q does not exist in the public schema, or has only the columns ptah fills in", f.table)
+		return fmt.Errorf("the table %q does not exist, or has only the columns ptah fills in", f.table)
 	}
 	return nil
 }

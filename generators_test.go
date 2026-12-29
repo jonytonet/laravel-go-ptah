@@ -229,7 +229,7 @@ func TestForgedConfig(t *testing.T) {
 	w := newWorkshop(t)
 	w.run(`ptah:forge City --fields="nome:string(80):label=City,preco:decimal(10,2):nullable,status:enum(open|closed):default(open)" --no-soft-deletes`)
 	var config string
-	if err := db.From(w.client.Context()).QueryRowContext(w.client.Context(), "select config::text from crud_configs where model = 'cities'").Scan(&config); err != nil {
+	if err := db.From(w.client.Context()).QueryRowContext(w.client.Context(), ptah.ForDatabase(w.client.Context(), "select config::text from crud_configs where model = 'cities'")[0]).Scan(&config); err != nil {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]any{

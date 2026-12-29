@@ -546,8 +546,13 @@ func (o *pruneOptions) prune(ctx context.Context, c *console.Console, table, col
 		return err
 	}
 	var total int64
+	oldest := "(select id from " + table + " where " + old.sql + " order by id limit ?)"
+	if onMySQL(ctx) {
+		// MySQL takes a limit only inside a table of its own.
+		oldest = "(select id from " + oldest + " as oldest)"
+	}
 	for chunk := int64(max(o.chunk, 1)); ; {
-		deleted, err := execute(ctx, frag("delete from "+table+" where id in (select id from "+table+" where "+old.sql+" order by id limit ?)", append(old.args, chunk)...))
+		deleted, err := execute(ctx, frag("delete from "+table+" where id in "+oldest, append(old.args, chunk)...))
 		if err != nil {
 			return err
 		}

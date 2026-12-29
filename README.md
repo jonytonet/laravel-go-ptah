@@ -12,13 +12,13 @@ an application, or a part of it, to Go. Their screen configs carry over as they 
 
 Website: [jonytonet.github.io/ptah](https://jonytonet.github.io/ptah/#go)
 
-> **Status: beta (0.1.x).** The Go API of the package can change in a minor release. The screen config
+> **Status: beta (0.x).** The Go API of the package can change in a minor release. The screen config
 > and the HTTP contract are the ones of the PHP package, and are the stable part.
 
 ## Requirements
 
 - Go 1.27 and Laravel for Go 0.7
-- PostgreSQL (the other databases of Laravel for Go are not supported yet)
+- PostgreSQL, or MySQL 8.0 or newer (see [MySQL](#mysql))
 - Node 22.18 or newer, for the React 19 or Vue 3.5 pages
 
 ## From zero to a CRUD screen
@@ -414,6 +414,35 @@ Reports.layout = ptahLayout;
 - To update a screen in real time, `broadcast` in its config needs a WebSocket server, such as Reverb.
   Call `ptah.ScreenChanged(r, "orders")` when your own code writes.
 
+## MySQL
+
+Add the driver of the framework to `bootstrap/app.go`, and point `DATABASE_URL` at the database. Nothing else
+changes: the migrations, the screens, and the commands are the same.
+
+```go
+import "go.laravel.com/db/mysql"
+
+Drivers: []db.Driver{mysql.Driver},
+```
+
+```ini
+DATABASE_URL=mysql://user:password@127.0.0.1:3306/shop
+```
+
+What the database itself does differently:
+
+- The search and the filters ignore accents as well as case (`manha` finds `manhã`), with the usual
+  `utf8mb4_unicode_ci` collation. On PostgreSQL only case is ignored.
+- Empty values come first in an ascending order. On PostgreSQL they come last.
+- A `datetime` has no time zone, so the API sends it without one.
+- `tinyint(1)` is a boolean. Any other `tinyint` that holds 0 or 1 is read as one too: use `smallint` for a
+  small number.
+- The id of a new record has to be an `auto_increment`. A table whose key the database fills in another way, such
+  as a UUID by default, can be listed and edited, but not receive new records.
+- The SQL that you write yourself, in hooks, tools, and lookups, is sent as it is: write it for MySQL.
+
+MariaDB is not supported yet, nor is SQLite.
+
 ## Security
 
 - A query only has columns and tables that exist in the database; every value is a parameter.
@@ -425,7 +454,7 @@ Reports.layout = ptahLayout;
 
 ## Differences from ptah for PHP
 
-- PostgreSQL only, and no Livewire or Bootstrap: the pages are React or Vue.
+- PostgreSQL and MySQL only, and no Livewire or Bootstrap: the pages are React or Vue.
 - Hooks, gates, formulas, and sources are Go code. The config of a PHP application opens, and
   `ptah:check` lists the names it still needs.
 - The pages of the PHP package for its own documentation do not exist here; use `ptah:docs`.

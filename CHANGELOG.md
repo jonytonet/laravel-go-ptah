@@ -8,6 +8,15 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- **MySQL 8.0 or newer.** Add `mysql.Driver` to `bootstrap/app.go` and point `DATABASE_URL` at the database: the
+  migrations, the screens, the modules, the generators, and the developer tools work on both. On PostgreSQL the
+  SQL is the same as before. The README lists what MySQL does differently, such as a search that also ignores
+  accents, and empty values first in an ascending order. MariaDB and SQLite are not supported yet.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

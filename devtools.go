@@ -38,7 +38,7 @@ type columnShape struct {
 }
 
 func tableShape(ctx context.Context, table string) ([]columnShape, error) {
-	rows, err := selectRecords(ctx, frag(`select column_name::text as name, data_type::text as kind, udt_name::text as udt, is_nullable::text as nullable,
+	rows, err := describe(ctx, table, frag(`select column_name::text as name, data_type::text as kind, udt_name::text as udt, is_nullable::text as nullable,
 			column_default::text as fallback, is_identity = 'YES' or coalesce(column_default like 'nextval(%', false) as generated,
 			character_maximum_length::bigint as length
 		from information_schema.columns where table_schema = 'public' and table_name = ? order by ordinal_position`, table))
@@ -58,11 +58,15 @@ func tableShape(ctx context.Context, table string) ([]columnShape, error) {
 type foreignKey struct{ column, table, target string }
 
 func foreignKeys(ctx context.Context, table string) ([]foreignKey, error) {
-	rows, err := selectRecords(ctx, frag(`select a.attname::text as name, r.relname::text as target, f.attname::text as key
+	query := frag(`select a.attname::text as name, r.relname::text as target, f.attname::text as key
 		from pg_constraint c join pg_class t on t.oid = c.conrelid join pg_namespace n on n.oid = t.relnamespace
 		join pg_class r on r.oid = c.confrelid join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
 		join pg_attribute f on f.attrelid = c.confrelid and f.attnum = c.confkey[1]
-		where c.contype = 'f' and cardinality(c.conkey) = 1 and n.nspname = 'public' and t.relname = ? order by a.attnum`, table))
+		where c.contype = 'f' and cardinality(c.conkey) = 1 and n.nspname = 'public' and t.relname = ? order by a.attnum`, table)
+	if onMySQL(ctx) {
+		query = mysqlForeignKeys(table)
+	}
+	rows, err := selectRecords(ctx, query)
 	out := make([]foreignKey, len(rows))
 	for i, r := range rows {
 		out[i] = foreignKey{textAt(r, "name"), textAt(r, "target"), textAt(r, "key")}

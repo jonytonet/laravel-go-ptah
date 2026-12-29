@@ -166,6 +166,11 @@ func grantMatrix(ctx context.Context, role any) ([]any, error) {
 		from ptah_page_objects po left join ptah_pages p on p.id = po.page_id
 		left join ptah_role_permissions rp on rp.page_object_id = po.id and rp.role_id = ? and rp.deleted_at is null
 		where po.is_active order by po.obj_order, po.id`, role))
+	for _, row := range rows {
+		for _, can := range []string{"can_create", "can_read", "can_update", "can_delete"} {
+			row[can] = ptahBool(row[can])
+		}
+	}
 	return listOf(rows), err
 }
 

@@ -124,7 +124,7 @@ func (p *Ptah) generate(ctx context.Context, id int64) error {
 	if row == nil || err != nil {
 		return err
 	}
-	payload := asMap(row["payload"])
+	payload := asMap(jsonOf(row["payload"]))
 	key := textAt(payload, "screen")
 	format := "excel"
 	if payload["format"] == "pdf" {
@@ -197,7 +197,7 @@ func (p *Ptah) exportsPage(r *web.Request, user int64) (object, error) {
 		}
 		item := object{
 			"id": row["id"], "model": titles[key], "format": row["format"], "status": row["status"], "error": nil, "rows": row["rows"],
-			"created_at": nil, "created_at_display": nil, "expired": row["expired"], "download_url": nil,
+			"created_at": nil, "created_at_display": nil, "expired": ptahBool(row["expired"]), "download_url": nil,
 		}
 		if message := scalarText(row["error"]); row["status"] == "failed" && message != "" {
 			item["error"] = message
@@ -205,7 +205,7 @@ func (p *Ptah) exportsPage(r *web.Request, user int64) (object, error) {
 		if at, ok := parseDateTime(scalarText(row["created_at"])); ok {
 			item["created_at"], item["created_at_display"] = at.Format("2006-01-02T15:04:05")+"+00:00", dateFormat(at, "d/m/Y H:i:s")
 		}
-		if row["status"] == "done" && row["expired"] != true {
+		if row["status"] == "done" && !ptahBool(row["expired"]) {
 			item["download_url"] = "/ptah/export/file/" + scalarText(row["id"])
 		}
 		data = append(data, item)
@@ -295,7 +295,7 @@ func (p *Ptah) downloadQueuedExport(r *web.Request) *web.Response {
 		err = p.forbidden()
 	case row["status"] != "done":
 		err = notFound()
-	case row["expired"] == true:
+	case ptahBool(row["expired"]):
 		err = web.Errorf(http.StatusGone, "Gone")
 	case !known || name == "":
 		err = notFound()

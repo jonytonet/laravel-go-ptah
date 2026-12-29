@@ -9,13 +9,15 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+
+	"github.com/jonytonet/laravel-go-ptah"
 )
 
 // storedConfig is the config of a table and a route, or nil.
 func storedConfig(t *testing.T, client *laraveltest.Client, table, route string) map[string]any {
 	t.Helper()
 	var text string
-	row := db.From(client.Context()).QueryRowContext(client.Context(), "select config::text from crud_configs where model = $1 and route = $2", table, route)
+	row := db.From(client.Context()).QueryRowContext(client.Context(), ptah.ForDatabase(client.Context(), "select config::text from crud_configs where model = $1 and route = $2")[0], table, route)
 	if row.Scan(&text) != nil {
 		return nil
 	}

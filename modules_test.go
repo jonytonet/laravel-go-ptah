@@ -168,7 +168,8 @@ func TestMenuShowsReadableScreens(t *testing.T) {
 func TestCompanies(t *testing.T) {
 	p := ptah.New().Screens(ptah.NewScreen("orders", "orders"), ptah.NewScreen("places", "places"))
 	client := newApp(t, p, modules(map[string]string{"PTAH_MODULE_COMPANY": "true", "PTAH_STRUCTURE_EDITOR": "true"}))
-	run(t, client, access+`create table places (id bigserial primary key, name varchar(80), company_id bigint);
+	run(t, client, access+`
+		create table places (id bigserial primary key, name varchar(80), company_id bigint);
 		insert into places (name, company_id) values ('A', 1), ('B', 2), ('C', 1);`)
 	configure(t, client, "places", "", `{"displayName": "Places", "cols": [{"colsNomeFisico": "id"}, {"colsNomeFisico": "name", "colsGravar": true, "colsTipo": "text"}]}`)
 	me := as(t, client, 1)

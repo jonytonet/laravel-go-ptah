@@ -3,6 +3,7 @@ package ptah_test
 import (
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jonytonet/laravel-go-ptah"
 )
@@ -26,10 +27,8 @@ func TestSeedDefaults(t *testing.T) {
 	client := newApp(t, orders(), modules(map[string]string{"PTAH_MODULE_PERMISSIONS": "true", "APP_NAME": "Loja Única"}))
 	client.Command("ptah:seed-defaults").AssertSuccessful().AssertErrorOutputContains("shown only this time")
 	client.Command("ptah:seed-defaults").AssertSuccessful().AssertErrorOutputMissing("shown only this time")
-	run(t, client, `do $$ begin
-		assert (select count(*) from ptah_companies where label = 'LOJA' and slug = 'loja-unica') = 1;
-		assert (select count(*) from ptah_user_roles where company_id is null) = 1;
-	end $$`)
+	asks(t, client, "select count(*) from ptah_companies where label = 'LOJA' and slug = 'loja-unica'", 1)
+	asks(t, client, "select count(*) from ptah_user_roles where company_id is null", 1)
 	client.Command("ptah:permission:why admin@admin.com anything --action=delete").AssertSuccessful()
 }
 
@@ -50,8 +49,9 @@ func TestPermissionCommands(t *testing.T) {
 
 func TestPruneCommands(t *testing.T) {
 	client := newApp(t, orders(), modules(map[string]string{"PTAH_MODULE_PERMISSIONS": "true", "PTAH_MODULE_NOTIFICATIONS": "true"}))
-	run(t, client, `insert into ptah_permission_audits (user_id, resource_key, action, result, created_at)
-		select 1, 'k', 'read', 'granted', now() - n * interval '10 days' from generate_series(1, 20) n`)
+	for n := 1; n <= 20; n++ {
+		run(t, client, "insert into ptah_permission_audits (user_id, resource_key, action, result, created_at) values (1, 'k', 'read', 'granted', $1)", time.Now().UTC().AddDate(0, 0, -10*n).Add(time.Minute))
+	}
 	run(t, client, `insert into ptah_notifications (user_id, type, title, read_at) values (1, 'info', 'old', now() - interval '40 days'), (1, 'info', 'new', null)`)
 	client.Command("ptah:audit-prune --days=-1").AssertFailed()
 	client.Command("ptah:audit-prune --dry-run").AssertSuccessful().AssertErrorOutputContains("11 rows older than 90 days would be deleted")
@@ -66,10 +66,10 @@ func TestMenuSync(t *testing.T) {
 	client.Command("ptah:menu-sync --prune --dry-run").AssertSuccessful().AssertOutputContains("[menuLink] Old /old")
 	client.Command("ptah:menu-sync").AssertSuccessful().AssertErrorOutputContains("1 groups, 1 links in groups, 1 links outside")
 	client.Command("ptah:menu-sync --prune").AssertSuccessful()
-	run(t, client, `do $$ begin
-		assert (select count(*) from menus) = 4;
-		assert (select string_agg(text, ',' order by id) from menus where is_active) = 'Sales,Report,Orders';
-	end $$`)
+	asks(t, client, "select count(*) from menus", 4)
+	asks(t, client, `select count(*) from menus s join menus r on r.id > s.id join menus o on o.id > r.id
+		where s.text = 'Sales' and r.text = 'Report' and o.text = 'Orders' and s.is_active and r.is_active and o.is_active`, 1)
+	asks(t, client, "select count(*) from menus where is_active", 3)
 	client.Command("ptah:menu-sync --fresh").AssertExitCode(1)
 	client.Command("ptah:menu-sync --fresh --force").AssertSuccessful()
 	client.Command("ptah:menu-cache-clear").AssertSuccessful()

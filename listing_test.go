@@ -62,14 +62,18 @@ func TestFilters(t *testing.T) {
 
 func TestAPageHasCellsTotalsAndLinks(t *testing.T) {
 	client := newApp(t, orders())
+	when := "2026-11-01T10:00:00Z"
+	if ptah.OnMySQL(client.Context()) {
+		when = "2026-11-01T10:00:00" // a datetime has no time zone
+	}
 	_, page := call(t, client, "GET", "orders?sort=id&direction=asc", nil)
 	for path, want := range map[string]any{
 		"data.0.cells.customer_id.value": 1.0, "data.0.cells.customer_id.html": "Acme", "data.0.cells.customer_city.html": "Curitiba",
 		"data.0.cells.status.html": "Open", "data.0.cells.total.value": "10.50", "data.0.cells.total.html": "R$ 10,50",
 		"data.0.cells.cents.html": "R$ 10,50", "data.0.cells.due.value": "2026-11-01", "data.0.cells.due.html": "01/11/2026",
-		"data.0.cells.ordered_at.value": "2026-11-01T10:00:00Z", "data.0.link": "/orders/1", "data.0.trashed": false,
+		"data.0.link": "/orders/1", "data.0.trashed": false,
 		"data.0.cells.secret": nil, "meta.total": 4.0, "meta.last_page": 1.0, "totals.0.text": "R$ 1.810,40", "totals.1.value": 4.0,
-		"totals.2": nil, "state.sort": "id",
+		"totals.2": nil, "state.sort": "id", "data.0.cells.ordered_at.value": when,
 	} {
 		if got := dig(page, path); got != want {
 			t.Errorf("%s: got %v, want %v", path, got, want)
@@ -83,7 +87,7 @@ func TestAListingReadsTheTableTwice(t *testing.T) {
 	var seen []string
 	listen := func(sql string) {
 		// The types are only asked for inside the transaction of a test.
-		if strings.Contains(sql, `from "orders"`) && !strings.Contains(sql, "pg_typeof") {
+		if (strings.Contains(sql, `from "orders"`) || strings.Contains(sql, "from `orders`")) && !strings.Contains(sql, "pg_typeof") && !strings.HasSuffix(sql, "limit 0") {
 			seen = append(seen, sql)
 		}
 	}
@@ -102,8 +106,12 @@ func TestAListingReadsTheTableTwice(t *testing.T) {
 	read("search=nothing", 1, 0, "lower(")
 	// The search of one table can use an index; without totals, the rows are counted alone.
 	configure(t, client, "orders", "", `{"cols": [{"colsNomeFisico": "status", "colsNomeLogico": "Status", "colsTipo": "text"}]}`)
-	read("search=PAID", 2, 2, "ilike")
-	read("search=nothing", 1, 0, "ilike")
+	like := "ilike"
+	if ptah.OnMySQL(client.Context()) {
+		like = "like"
+	}
+	read("search=PAID", 2, 2, like)
+	read("search=nothing", 1, 0, like)
 }
 
 func TestGroupsAndBreaks(t *testing.T) {
@@ -111,7 +119,11 @@ func TestGroupsAndBreaks(t *testing.T) {
 	configure(t, client, "orders", "", `{"cols": [{"colsNomeFisico": "id"}, {"colsNomeFisico": "ordered_at"}, {"colsNomeFisico": "cents"}],
 		"groupBreak": "ordered_at", "groupBreakPeriod": "month", "totalizadores": {"enabled": true, "columns": [{"field": "cents"}]}}`)
 	_, page := call(t, client, "GET", "orders", nil)
-	if dig(page, "breaks.0.title") != "November 2026" || dig(page, "breaks.0.count") != 2.0 || dig(page, "breaks.0.subtotals.cents") != "21,050" {
+	first := "breaks.0."
+	if ptah.OnMySQL(client.Context()) {
+		first = "breaks.1." // the empty values come first
+	}
+	if dig(page, first+"title") != "November 2026" || dig(page, first+"count") != 2.0 || dig(page, first+"subtotals.cents") != "21,050" {
 		t.Errorf("breaks: %v", page["breaks"])
 	}
 

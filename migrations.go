@@ -27,7 +27,7 @@ var migrations = []db.Migration{
 			table.ID()
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("key")
-			table.JSON("value").Nullable()
+			orderedJSON(ctx, table, "value").Nullable()
 			table.String("group").Default("general")
 			table.Timestamps()
 			table.Unique("user_id", "key")
@@ -49,7 +49,7 @@ var migrations = []db.Migration{
 			table.String("file_disk").Nullable()
 			table.String("file_path").Nullable()
 			table.Integer("rows").Nullable()
-			table.JSON("payload")
+			orderedJSON(ctx, table, "payload")
 			table.Text("error").Nullable()
 			table.Timestamp("expires_at").Nullable().Index()
 			table.Timestamps()
@@ -65,7 +65,7 @@ var migrations = []db.Migration{
 			table.String("subject_type").Length(191)
 			table.String("subject_id").Length(64)
 			table.String("event").Length(20)
-			table.JSON("changes").Nullable()
+			orderedJSON(ctx, table, "changes").Nullable()
 			table.BigInteger("user_id").Nullable()
 			table.String("user_guard").Length(40).Nullable()
 			table.BigInteger("company_id").Nullable()
@@ -94,4 +94,13 @@ var migrations = []db.Migration{
 			table.Index("subject_type", "subject_id")
 		})
 	}},
+}
+
+// orderedJSON is a column with a JSON whose keys have an order. See
+// tableForMySQL.
+func orderedJSON(ctx context.Context, table *schema.Blueprint, name string) *db.Column {
+	if onMySQL(ctx) {
+		return table.LongText(name)
+	}
+	return table.JSON(name)
 }

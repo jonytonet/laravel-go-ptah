@@ -91,7 +91,7 @@ func numbered(query string) string {
 // selectRecords reads rows whose columns are only known when the screen is
 // configured, so there is no struct for them. It joins the transaction of ctx.
 func selectRecords(ctx context.Context, query fragment) ([]Record, error) {
-	rows, err := db.From(ctx).QueryContext(ctx, numbered(query.sql), query.args...)
+	rows, err := db.From(ctx).QueryContext(ctx, prepared(ctx, query.sql), query.args...)
 	if err != nil {
 		return nil, err
 	}
@@ -120,9 +120,13 @@ func selectRecords(ctx context.Context, query fragment) ([]Record, error) {
 		return nil, err
 	}
 
+	needs := needsKind
+	if onMySQL(ctx) {
+		needs = needsKindOnMySQL
+	}
 	// In a transaction the framework reads the rows ahead and drops the names of
 	// the types, which a date needs to differ from a timestamp.
-	if slices.Contains(kinds, "") && slices.ContainsFunc(read, func(row []any) bool { return slices.ContainsFunc(row, needsKind) }) {
+	if slices.Contains(kinds, "") && slices.ContainsFunc(read, func(row []any) bool { return slices.ContainsFunc(row, needs) }) {
 		if kinds, err = askKinds(ctx, query, len(columns)); err != nil {
 			return nil, err
 		}
@@ -141,6 +145,12 @@ func selectRecords(ctx context.Context, query fragment) ([]Record, error) {
 	return records, nil
 }
 
+// needsKindOnMySQL adds the small numbers, which may be booleans.
+func needsKindOnMySQL(value any) bool {
+	n, whole := value.(int64)
+	return whole && (n == 0 || n == 1) || needsKind(value)
+}
+
 func needsKind(value any) bool {
 	switch x := value.(type) {
 	case time.Time, []byte:
@@ -153,6 +163,9 @@ func needsKind(value any) bool {
 
 // askKinds asks the database for the types of the columns of a query.
 func askKinds(ctx context.Context, query fragment, n int) ([]string, error) {
+	if onMySQL(ctx) {
+		return mysqlTypes(ctx, query)
+	}
 	names, types := make([]string, n), make([]string, n)
 	kinds, into := make([]string, n), make([]any, n)
 	for i := range n {
@@ -179,6 +192,9 @@ func askKinds(ctx context.Context, query fragment, n int) ([]string, error) {
 
 // firstRecord reads the first row, or nil when there is none.
 func firstRecord(ctx context.Context, query fragment) (Record, error) {
+	if insertsReturning.MatchString(query.sql) && onMySQL(ctx) {
+		return mysqlInsert(ctx, query)
+	}
 	records, err := selectRecords(ctx, query)
 	if err != nil || len(records) == 0 {
 		return nil, err
@@ -187,7 +203,7 @@ func firstRecord(ctx context.Context, query fragment) (Record, error) {
 }
 
 func execute(ctx context.Context, query fragment) (int64, error) {
-	result, err := db.From(ctx).ExecContext(ctx, numbered(query.sql), query.args...)
+	result, err := db.From(ctx).ExecContext(ctx, prepared(ctx, query.sql), query.args...)
 	if err != nil {
 		return 0, err
 	}
@@ -198,6 +214,13 @@ func execute(ctx context.Context, query fragment) (int64, error) {
 // database reports. A decimal stays text: a float64 would lose cents.
 func columnValue(kind string, value any) (any, error) {
 	switch x := value.(type) {
+	case int64:
+		// MySQL keeps a boolean as a small number.
+		if kind == "TINYINT" && (x == 0 || x == 1) {
+			return x == 1, nil
+		}
+	case uint64:
+		return int64(x), nil
 	case nil:
 		return nil, nil
 	case time.Time:
@@ -228,6 +251,14 @@ func columnValue(kind string, value any) (any, error) {
 	return canonical(value), nil
 }
 
+// jsonOf decodes a JSON that is kept as a text, as on MySQL.
+func jsonOf(value any) any {
+	if text, ok := value.(string); ok {
+		value, _ = decodeJSON([]byte(text))
+	}
+	return value
+}
+
 // tableColumn is a column as information_schema describes it.
 type tableColumn struct {
 	name     string
@@ -240,7 +271,7 @@ type tableColumn struct {
 // readColumns describes a table of the public schema; empty when it does not
 // exist.
 func readColumns(ctx context.Context, table string) ([]tableColumn, error) {
-	records, err := selectRecords(ctx, frag(`select column_name::text as name, data_type::text as kind, is_nullable::text as nullable, column_default::text as fallback
+	records, err := describe(ctx, table, frag(`select column_name::text as name, data_type::text as kind, is_nullable::text as nullable, column_default::text as fallback
 		from information_schema.columns where table_schema = 'public' and table_name = ? order by ordinal_position`, table))
 	if err != nil {
 		return nil, err

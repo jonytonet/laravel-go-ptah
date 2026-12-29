@@ -245,11 +245,7 @@ func preference(ctx context.Context, user int64, key string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if text, ok := row["value"].(string); ok {
-		value, _ := decodeJSON([]byte(text))
-		return value, nil
-	}
-	return row["value"], nil
+	return jsonOf(row["value"]), nil
 }
 
 func savePreference(ctx context.Context, user int64, key, group string, value any) error {

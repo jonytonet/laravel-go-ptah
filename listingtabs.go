@@ -279,7 +279,7 @@ func (e *engine) tabCounts(ctx context.Context) (map[string]int64, error) {
 	}
 	counts[""], _ = intOf(found["n"])
 	for i, tab := range e.tabs {
-		counts[tab.key], _ = intOf(found["t"+strconv.Itoa(i)])
+		counts[tab.key] = intValue(found["t"+strconv.Itoa(i)])
 	}
 	return counts, nil
 }

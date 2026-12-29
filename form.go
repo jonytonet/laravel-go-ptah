@@ -760,6 +760,9 @@ func (e *engine) write(ctx context.Context, values assignments, current Record) 
 func (e *engine) notNullField(err error) *column {
 	_, rest, found := strings.Cut(err.Error(), `null value in column "`)
 	name, _, _ := strings.Cut(rest, `"`)
+	if refused := mysqlNotNull.FindStringSubmatch(err.Error()); !found && refused != nil {
+		name, found = refused[1]+refused[2], true
+	}
 	if c := e.cfg.find(name); found && c != nil && c.inForm() {
 		return c
 	}

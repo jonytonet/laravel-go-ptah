@@ -33,6 +33,9 @@ func moduleTables(name, table, columns string, indexes ...string) db.Migration {
 
 func runAll(ctx context.Context, statements ...string) error {
 	for _, statement := range statements {
+		if onMySQL(ctx) {
+			statement = tableForMySQL(statement)
+		}
 		if _, err := db.From(ctx).ExecContext(ctx, statement); err != nil {
 			return failed("creating a table", err)
 		}
@@ -40,14 +43,17 @@ func runAll(ctx context.Context, statements ...string) error {
 	return nil
 }
 
+var twoFactorColumns = []string{
+	"two_factor_secret text", "two_factor_recovery_codes text", "two_factor_confirmed_at timestamp(6)", "two_factor_type varchar(10)",
+	"profile_photo_path varchar(2048)",
+}
+
 var authMigrations = []db.Migration{
 	{Name: "2026_12_02_100000_add_two_factor_columns_to_users_table", Run: func(ctx context.Context) error {
-		return runAll(ctx, `alter table users
-			add column if not exists two_factor_secret text,
-			add column if not exists two_factor_recovery_codes text,
-			add column if not exists two_factor_confirmed_at timestamp(6),
-			add column if not exists two_factor_type varchar(10),
-			add column if not exists profile_photo_path varchar(2048)`)
+		if onMySQL(ctx) {
+			return addToUsersOnMySQL(ctx, twoFactorColumns)
+		}
+		return runAll(ctx, "alter table users add column if not exists "+strings.Join(twoFactorColumns, ", add column if not exists "))
 	}},
 }
 

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
 	"go.laravel.com/laraveltest"
@@ -95,7 +96,7 @@ var onQuery atomic.Pointer[func(sql string)]
 func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest.Client {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
-		Drivers:  []db.Driver{postgres.Driver},
+		Drivers:  []db.Driver{postgres.Driver, mysql.Driver},
 		Packages: []laravel.Package{p},
 		QueryListener: func(_ context.Context, q db.ExecutedQuery) {
 			if listen := onQuery.Load(); listen != nil {
@@ -107,8 +108,10 @@ func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest
 			m.Web.Append(auth.Session[user]{}, inertia.Middleware{})
 		},
 		Migrations: []db.Migration{{Name: "2026_01_01_000000_shop", Run: func(ctx context.Context) error {
-			if _, err := db.From(ctx).ExecContext(ctx, shop); err != nil {
-				return err
+			for _, statement := range ptah.ForDatabase(ctx, shop) {
+				if _, err := db.From(ctx).ExecContext(ctx, statement); err != nil {
+					return err
+				}
 			}
 			return queue.CreateTables(ctx)
 		}}},
@@ -120,10 +123,31 @@ func newApp(t testing.TB, p *ptah.Ptah, with ...laraveltest.Option) *laraveltest
 	return client
 }
 
+// asks compares a number the database answers.
+func asks(t testing.TB, client *laraveltest.Client, sql string, want int64) {
+	t.Helper()
+	var got int64
+	for _, statement := range ptah.ForDatabase(client.Context(), sql) {
+		if err := db.From(client.Context()).QueryRowContext(client.Context(), statement).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got != want {
+		t.Errorf("%s: %d, want %d", sql, got, want)
+	}
+}
+
 func run(t testing.TB, client *laraveltest.Client, sql string, args ...any) {
 	t.Helper()
-	if _, err := db.From(client.Context()).ExecContext(client.Context(), sql, args...); err != nil {
-		t.Fatal(err)
+	for _, statement := range ptah.ForDatabase(client.Context(), sql) {
+		if _, err := db.From(client.Context()).ExecContext(client.Context(), statement, args...); err != nil {
+			t.Fatal(err)
+		}
+		if ptah.EndsTransaction(client.Context(), statement) {
+			if _, err := db.From(client.Context()).ExecContext(client.Context(), "start transaction"); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 

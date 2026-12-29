@@ -41,7 +41,11 @@ type configFacts struct {
 
 func (p *Ptah) configFacts(ctx context.Context, configs []storedConfig) (*configFacts, error) {
 	facts := &configFacts{tables: map[string]bool{}}
-	rows, err := selectRecords(ctx, frag("select table_name::text as name from information_schema.tables where table_schema = 'public'"))
+	schema := "'public'"
+	if onMySQL(ctx) {
+		schema = "database()"
+	}
+	rows, err := selectRecords(ctx, frag("select table_name::text as name from information_schema.tables where table_schema = "+schema))
 	if err != nil {
 		return nil, failed("reading the tables", err)
 	}
@@ -556,8 +560,13 @@ func (d *configDoctor) rename(ctx context.Context, stored storedConfig, table st
 	if !d.fix {
 		return finding{levelError, fmt.Sprintf("orphan config [%s]: the screens read '%s', not '%s'; run with --fix", stored.label(), table, stored.table)}, nil
 	}
+	taken := "crud_configs"
+	if onMySQL(ctx) {
+		// MySQL does not read the table it updates, unless through a copy.
+		taken = "(select distinct model, route from crud_configs) as taken"
+	}
 	renamed, err := execute(ctx, frag(`update crud_configs set model = ?, updated_at = current_timestamp
-		where id = ? and not exists (select 1 from crud_configs where model = ? and route = ?)`, table, stored.id, table, stored.route))
+		where id = ? and not exists (select 1 from `+taken+` where model = ? and route = ?)`, table, stored.id, table, stored.route))
 	if err != nil {
 		return finding{}, failed("renaming a config", err)
 	}

@@ -55,7 +55,11 @@ func TestMap(t *testing.T) {
 	})
 	run(t, client, `insert into menus (id, parent_id, text, url, type, link_order, is_active) values
 		(1, null, 'Sales', null, 'menuGroup', 1, true), (2, 1, 'Orders', '/orders', 'menuLink', 1, true)`)
-	says(t, client, 0, "ptah:map --write", "## Entities (2)", "Gone  gones  [NO TABLE]", "Order  orders  [soft,audit]", "customer_id:int8?→Customer", "due:date?",
+	number := "int8"
+	if ptah.OnMySQL(client.Context()) {
+		number = "bigint"
+	}
+	says(t, client, 0, "ptah:map --write", "## Entities (2)", "Gone  gones  [NO TABLE]", "Order  orders  [soft,audit]", "customer_id:"+number+"?→Customer", "due:date?",
 		"  rel: customer→Customer (belongsTo)", "orders  route=(global)  perm=(none)  cols=12  filters=1\n", "customers  route=(global)  perm=(none)  cols=(no saved config)  filters=0  screen=people",
 		"Sales > Orders (/orders)", "models/order.go:2  totals")
 	if text, err := os.ReadFile(filepath.Join(root, ".ptah", "map.md")); err != nil || !strings.HasPrefix(string(text), "# Project map") {

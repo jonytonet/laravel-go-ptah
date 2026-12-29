@@ -534,13 +534,19 @@ var quotedText = regexp.MustCompile(`'((?:[^']|'')*)'`)
 
 // firstAllowed is the first value of an enum, or of a check constraint.
 func (k *checker) firstAllowed(ctx context.Context, c *columnShape) (string, error) {
-	if c.dataType == "USER-DEFINED" {
+	query := frag(`select pg_get_constraintdef(c.oid) as def from pg_constraint c join pg_class t on t.oid = c.conrelid
+		join pg_attribute a on a.attrelid = t.oid and a.attnum = any(c.conkey)
+		where c.contype = 'c' and t.relname = ? and a.attname = ? order by c.conname`, k.table, c.name)
+	if onMySQL(ctx) {
+		if found := quotedText.FindStringSubmatch(c.udt); found != nil {
+			return strings.ReplaceAll(found[1], "''", "'"), nil
+		}
+		query = mysqlChecks(k.table, c.name)
+	} else if c.dataType == "USER-DEFINED" {
 		row, err := firstRecord(ctx, frag("select e.enumlabel::text as label from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = ? order by e.enumsortorder limit 1", c.udt))
 		return textAt(row, "label"), err
 	}
-	rows, err := selectRecords(ctx, frag(`select pg_get_constraintdef(c.oid) as def from pg_constraint c join pg_class t on t.oid = c.conrelid
-		join pg_attribute a on a.attrelid = t.oid and a.attnum = any(c.conkey)
-		where c.contype = 'c' and t.relname = ? and a.attname = ? order by c.conname`, k.table, c.name))
+	rows, err := selectRecords(ctx, query)
 	for _, row := range rows {
 		if found := quotedText.FindStringSubmatch(textAt(row, "def")); found != nil {
 			return strings.ReplaceAll(found[1], "''", "'"), err

@@ -64,10 +64,7 @@ func conversationOf(row Record, err error) (*conversation, error) {
 	if row == nil || err != nil {
 		return nil, err
 	}
-	messages := row["messages"]
-	if text, ok := messages.(string); ok {
-		messages, _ = decodeJSON([]byte(text))
-	}
+	messages := jsonOf(row["messages"])
 	return &conversation{intValue(row["id"]), intValue(row["tokens_used"]), asList(messages)}, nil
 }
 
