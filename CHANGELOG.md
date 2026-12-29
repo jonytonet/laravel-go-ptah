@@ -17,6 +17,11 @@ API; a patch release only fixes.
   SQL is the same as before. The README lists what MySQL does differently, such as a search that also ignores
   accents, and empty values first in an ascending order. MariaDB and SQLite are not supported yet.
 
+### Fixed
+
+- **The error pages were dark in a light application.** Without a saved theme they followed the operating
+  system, and the other pages start light. Now they do the same.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
