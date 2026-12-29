@@ -50,6 +50,9 @@ func (e *engine) recordHistory(ctx context.Context, id any, event string, change
 	if !e.app.screens.recordsHistory(e.cfg.table) {
 		return
 	}
+	if by := impersonatorIn(ctx); by != nil {
+		changes.set(historyBy, []any{by.ID, by.Name})
+	}
 	var stored, user, guard, company any
 	if len(changes.keys) > 0 {
 		stored = string(encodeJSON(changes))
@@ -146,6 +149,9 @@ func (e *engine) history(ctx context.Context, id string) ([]any, error) {
 		stored, _ := decodeJSON(raw)
 		changes, hidden := []any{}, int64(0)
 		for _, field := range keysAt(raw) {
+			if field == historyBy {
+				continue
+			}
 			c := e.cfg.find(field)
 			if c == nil || c.kind == "action" || e.hidden(field) {
 				hidden++
@@ -161,7 +167,7 @@ func (e *engine) history(ctx context.Context, id string) ([]any, error) {
 		if user := scalarText(entry["user_id"]); user != "" {
 			who = firstFilled(names[user], "#"+user)
 		}
-		out = append(out, object{"when": momentText(entry["created_at"]), "who": who, "event": entry["event"], "changes": changes, "hidden": hidden})
+		out = append(out, object{"when": momentText(entry["created_at"]), "who": who + e.app.byWhom(stored), "event": entry["event"], "changes": changes, "hidden": hidden})
 	}
 	return out, nil
 }

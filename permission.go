@@ -290,13 +290,20 @@ func (p *Ptah) warnUnknownKey(ctx context.Context, key string) {
 }
 
 func (p *Ptah) audit(r *web.Request, user, company int64, key string, action Action, result string) {
-	origin := string(encodeJSON(object{"uri": r.URL.RequestURI(), "method": r.Method}))
-	_, err := execute(r, frag(`insert into ptah_permission_audits (user_id, company_id, resource_key, action, result, ip_address, user_agent, context, created_at)
-		values (?, nullif(?::bigint, 0), ?, ?, ?, ?, ?, ?::json, current_timestamp)`,
-		user, company, key, string(action), result, r.IP(), r.Header.Get("User-Agent"), origin))
-	if err != nil {
+	origin := object{"uri": r.URL.RequestURI(), "method": r.Method}
+	if by := ImpersonatorOf(r); by != nil {
+		origin["impersonator_id"] = by.ID
+	}
+	if err := insertAudit(r, user, company, key, string(action), result, origin); err != nil {
 		slog.DebugContext(r, "ptah: a permission was not audited", "error", err)
 	}
+}
+
+func insertAudit(r *web.Request, user, company int64, key, action, result string, about object) error {
+	_, err := execute(r, frag(`insert into ptah_permission_audits (user_id, company_id, resource_key, action, result, ip_address, user_agent, context, created_at)
+		values (?, nullif(?::bigint, 0), ?, ?, ?, ?, ?, ?::json, current_timestamp)`,
+		user, company, key, action, result, r.IP(), r.Header.Get("User-Agent"), string(encodeJSON(about))))
+	return err
 }
 
 // Can reports whether the person of a request may do an action on an object.

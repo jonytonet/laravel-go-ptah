@@ -48,6 +48,10 @@ func (p *Ptah) listUsers(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	enter, err := p.mayImpersonate(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	data := []any{}
 	for _, row := range rows {
 		mine := []any{}
@@ -56,7 +60,13 @@ func (p *Ptah) listUsers(r *web.Request) *web.Response {
 				mine = append(mine, object{"id": b["id"], "name": textAt(b, "name"), "master": b["is_master"] == true, "company": b["company"]})
 			}
 		}
-		data = append(data, object{"id": row["id"], "name": textAt(row, "name"), "email": textAt(row, "email"), "roles": mine})
+		person := object{"id": row["id"], "name": textAt(row, "name"), "email": textAt(row, "email"), "roles": mine}
+		if enter {
+			if person["impersonate"], err = p.mayEnter(r, intValue(row["id"])); err != nil {
+				return web.Fail(err)
+			}
+		}
+		data = append(data, person)
 	}
 	found, err := selectRecords(r, frag("select id, name, is_master from ptah_roles where is_active and deleted_at is null order by is_master desc, name"))
 	if err != nil {
@@ -67,7 +77,11 @@ func (p *Ptah) listUsers(r *web.Request) *web.Response {
 		roles = append(roles, object{"id": row["id"], "name": textAt(row, "name"), "master": row["is_master"] == true})
 	}
 	companies, err := namedRows(r, frag("select id, name from ptah_companies where is_active and deleted_at is null order by name"))
-	return sendAdmin(object{"data": data, "meta": withCurrentPage(meta), "roles": roles, "companies": companies, "can_send_link": p.accounts != nil}, err)
+	out := object{"data": data, "meta": withCurrentPage(meta), "roles": roles, "companies": companies, "can_send_link": p.accounts != nil}
+	if enter {
+		out["impersonate_url"] = impersonationPath
+	}
+	return sendAdmin(out, err)
 }
 
 // personIn is the person of the path.
@@ -296,10 +310,14 @@ func (p *Ptah) listAudit(r *web.Request) *web.Response {
 		if at, ok := parseDateTime(scalarText(row["created_at"])); ok {
 			shown = dateFormat(at, "d/m/Y H:i:s")
 		}
-		data = append(data, object{
+		entry := object{
 			"id": row["id"], "created_at": row["created_at"], "created_at_display": shown, "user_id": row["user_id"],
 			"resource_key": row["resource_key"], "action": textAt(row, "action"), "result": textAt(row, "result"), "ip_address": row["ip_address"],
-		})
+		}
+		if detail := impersonationDetail(row); detail != "" {
+			entry["detail"] = detail
+		}
+		data = append(data, entry)
 	}
 	return respond(object{"data": data, "meta": withCurrentPage(meta)})
 }

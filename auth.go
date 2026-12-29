@@ -631,14 +631,14 @@ func (p *Ptah) resetPassword(r *web.Request) *web.Response {
 }
 
 func (p *Ptah) logout(r *web.Request) *web.Response {
-	if err := auth.Logout(r); err != nil {
+	if err := p.leave(r); err != nil {
 		return web.Fail(err)
 	}
 	return respond(object{"ok": true, "redirect": "/login"})
 }
 
 func (p *Ptah) logoutPage(r *web.Request) *web.Response {
-	if err := auth.Logout(r); err != nil {
+	if err := p.leave(r); err != nil {
 		return web.Fail(err)
 	}
 	return web.Redirect("/login")

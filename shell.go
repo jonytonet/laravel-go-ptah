@@ -106,6 +106,9 @@ func (p *Ptah) mePayload(r *web.Request) (object, error) {
 	if company > 0 {
 		out["company_id"] = company
 	}
+	if by := ImpersonatorOf(r); by != nil {
+		out["impersonation"] = object{"by": by.Name, "url": impersonationPath + "/stop"}
+	}
 	row, err := firstRecord(r, frag("select * from users where id = ?", user))
 	out["user"] = object{"id": user, "name": textAt(row, "name"), "email": textAt(row, "email"), "photo_url": p.photoURL(r, row)}
 	return out, err

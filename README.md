@@ -245,6 +245,13 @@ the rules of the entity: the API goes through it, and so can jobs, commands, and
 - **permissions**: roles, pages, objects, and an audit. A screen with `permissions.permissionIdentifier`
   answers by it. `laravel ptah:seed-defaults` creates the first MASTER, `ptah:permission:sync` registers
   the screens, and `ptah:permission:why` explains an answer.
+- **Enter as another user** (`PTAH_IMPERSONATION=true`): a button in the Users screen opens the application as
+  another person, to see what they see. It is for a MASTER, or for a role with `read` on the object
+  `ptah.impersonate`; never in the account of a MASTER, and always with a reason. A bar on every page has the way
+  back, the audit keeps the start and the end, and the record history shows both people. The e-mail, password,
+  two-factor, and sessions of the person stay locked meanwhile; `ptah.RequireOwnAccount()` locks your own sensitive pages, and
+  `ptah.ImpersonatorOf(r)` says who is behind a request. The framework's login event fires on the way in and on the way back:
+  a listener that keeps the "last login" should ask `ptah.ImpersonatorOf(r)` first.
 - **notifications**: the bell, and rules in the config of a screen (on create, on change of a field).
 - **ai_agent**: see below.
 
@@ -367,6 +374,7 @@ Reports.layout = ptahLayout;
 | `PTAH_PERMISSION_AUDIT` / `_AUDIT_DENIED` / `_AUDIT_MASTER` | `false` / `true` / `false` | Audit |
 | `PTAH_PERMISSION_AUDIT_RETENTION_DAYS` | `90` | Window of `ptah:audit-prune` |
 | `PTAH_PERMISSION_ALLOW_GUEST` | `false` | Guests pass |
+| `PTAH_IMPERSONATION` | `false` | Enter as another user, from the Users screen |
 | `PTAH_ADMIN_NAME` / `_EMAIL` / `_PASSWORD` | | The admin of `ptah:seed-defaults` (no password: a random one, shown once) |
 | `PTAH_LOGO_DISK` | `public` | Disk of the company logos |
 | `PTAH_STRUCTURE_EDITOR` / `PTAH_CONFIG_EDITOR` | `false` | Without RBAC: open the company/settings screens / the config editor |

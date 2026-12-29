@@ -8,6 +8,18 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- **Enter as another user.** With `PTAH_IMPERSONATION=true`, the Users screen has a button that opens the
+  application as another person. It is for a MASTER, or for a role with `read` on the object `ptah.impersonate`.
+  Nobody enters as a MASTER, and a reason is required. A bar on every page has the way back, the start and the
+  end go to the permission audit, and the record history shows both people. The password, e-mail, two-factor, and
+  sessions of the person stay locked meanwhile, and the
+  middleware `ptah.RequireOwnAccount()` locks pages of your application the same way.
+  `ptah.ImpersonatorOf(r)` says who is behind a request. Needs `@ptah-ui/kit` 0.5.0.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

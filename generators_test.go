@@ -139,7 +139,7 @@ func TestInstallAndForge(t *testing.T) {
 	w.has("screens/screens.go", `"shop/models"`, "ptah.Auth[models.User](ptah.New(), ")
 	w.has("resources/views/app.html", "<html {{ptahAttributes}}>", `content="{{csrfToken}}"`, "boxicons", "{{ptahHead}}\n    </head>")
 	w.has("resources/views/errors/404.html", `{{template "ptah::errors.layout" .}}`)
-	w.has("package.json", `"@ptah-ui/kit": "^0.4.0",`)
+	w.has("package.json", `"@ptah-ui/kit": "^0.5.0",`)
 	w.has(".env.example", "PTAH_LOCALE=en")
 	w.has("resources/js/pages/Ptah/Login.tsx", "PtahLogin")
 	w.has("resources/js/pages/Ptah/Admin/Roles.tsx", "PtahRoles")

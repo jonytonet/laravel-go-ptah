@@ -53,6 +53,10 @@ type ModulesConfig struct {
 	// AuditDays is how long the audit is kept. PTAH_PERMISSION_AUDIT_RETENTION_DAYS
 	// sets it.
 	AuditDays int
+	// Impersonation adds to the screen of the users a button that enters the
+	// account of a person, for a MASTER and for who can read ptah.impersonate.
+	// PTAH_IMPERSONATION sets it.
+	Impersonation bool
 	// AdminName, AdminEmail, and AdminPassword are the first MASTER.
 	// PTAH_ADMIN_NAME, PTAH_ADMIN_EMAIL, and PTAH_ADMIN_PASSWORD set them.
 	AdminName, AdminEmail, AdminPassword string
@@ -83,6 +87,7 @@ func modulesFrom(env *config.Env) ModulesConfig {
 		AuditDenied:       env.Bool("PTAH_PERMISSION_AUDIT_DENIED", true),
 		AuditMaster:       env.Bool("PTAH_PERMISSION_AUDIT_MASTER", false),
 		AuditDays:         env.Int("PTAH_PERMISSION_AUDIT_RETENTION_DAYS", 90),
+		Impersonation:     env.Bool("PTAH_IMPERSONATION", false),
 		AdminName:         env.String("PTAH_ADMIN_NAME", "Admin"),
 		AdminEmail:        env.String("PTAH_ADMIN_EMAIL", "admin@admin.com"),
 		AdminPassword:     env.String("PTAH_ADMIN_PASSWORD", ""),

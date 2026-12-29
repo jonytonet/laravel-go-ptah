@@ -30,19 +30,19 @@ func (p *Ptah) profileRoutes(route *routing.Router) {
 	route.Post("/ptah/appearance/theme-mode", p.updateThemeMode)
 	route.Prefix("/ptah/api/auth").Group(func(route *routing.Router) {
 		route.Get("/profile", p.showProfile)
-		route.Put("/profile", p.updateProfile)
-		route.Put("/password", p.updatePassword)
+		route.Put("/profile", p.own(p.updateProfile, nothingElse))
+		route.Put("/password", p.own(p.updatePassword, nothingElse))
 		route.Post("/photo", p.uploadPhoto)
 		route.Delete("/photo", p.removePhoto)
 		route.Put("/appearance", p.updateAppearance)
-		route.Post("/two-factor/totp", p.startTOTP)
-		route.Post("/two-factor/totp/confirm", p.confirmTOTP)
-		route.Post("/two-factor/email-method", p.useEmailCodes)
-		route.Post("/two-factor/disable", p.disableTwoFactor)
-		route.Post("/two-factor/recovery-codes", p.showRecoveryCodes)
+		route.Post("/two-factor/totp", p.own(p.startTOTP, noSetup))
+		route.Post("/two-factor/totp/confirm", p.own(p.confirmTOTP, p.setupStarted))
+		route.Post("/two-factor/email-method", p.own(p.useEmailCodes, nothingElse))
+		route.Post("/two-factor/disable", p.own(p.disableTwoFactor, nothingElse))
+		route.Post("/two-factor/recovery-codes", p.own(p.showRecoveryCodes, noCodes))
 		route.Get("/sessions", p.listSessions)
-		route.Delete("/sessions", p.endOtherSessions)
-		route.Delete("/sessions/{session}", p.endSession)
+		route.Delete("/sessions", p.own(p.endOtherSessions, p.theSessions))
+		route.Delete("/sessions/{session}", p.own(p.endSession, p.theSessions))
 	})
 }
 
@@ -103,6 +103,12 @@ func (p *Ptah) moduleRoutes(route *routing.Router) {
 	}
 	if !p.cfg.Permissions {
 		return
+	}
+	if p.impersonationOn() {
+		// Not only for a MASTER: the object opens it too, and the way back runs as
+		// the person who was entered.
+		route.Post(impersonationPath, p.startImpersonation)
+		route.Post(impersonationPath+"/stop", p.stopImpersonation)
 	}
 	for path, page := range map[string][2]string{
 		"/ptah-departments": {"Departments", "navbar_admin_departments"}, "/ptah-roles": {"Roles", "navbar_admin_roles"},

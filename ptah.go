@@ -80,7 +80,7 @@ type Config struct {
 }
 
 // Version is the version of the package.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // Ptah is the package. Configure it with its methods, then list it in
 // laravel.Options.Packages.
