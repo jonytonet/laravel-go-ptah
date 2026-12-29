@@ -35,6 +35,7 @@ laravel ptah:docs column              # every column option, from the parser its
 - A plugin adds types with a dot in the name: `br.cep`, `br.cnpj`, `br.cpf`, `br.phone`, `br.pix` (`Plugins(br.New())`).
   `colsFill` sends what the CEP or the CNPJ finds to other fields: `{"street": "address", "city": "city"}`.
 - `Plugins(webhooks.New())` sends the records that change to other systems; its screens are `/ptah-webhooks` and `/ptah-webhook-deliveries`.
+- `Plugins(health.New())` watches the application: the screen is `/ptah-health`, and `ptah:health` exits with 1 when there is a problem.
 - Row actions are `cols` entries with `colsTipo: "action"` (`actionType`, `actionValue` with
   `%id%`, `actionIcon`, `actionColor`, `actionPermission`). A top-level `actions` is never read.
 - `customFilters[]` (`field`, `colsFilterType`, `defaultOperator`, `whereHas`, `aggregate`), never

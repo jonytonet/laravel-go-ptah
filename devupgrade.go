@@ -5,11 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"io/fs"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
+	"go.laravel.com/config"
 	"go.laravel.com/console"
 )
 
@@ -229,6 +232,34 @@ func editedPages(root string) []string {
 }
 
 var migrationFile = regexp.MustCompile(`^\d{4}_\d{2}_\d{2}_\d{6}_.+\.go$`)
+
+// PendingMigrations are the migrations of the application and of its packages
+// that did not run. It asks migrate:status of this same program, so it needs no
+// source files. In a test it answers nothing.
+func PendingMigrations(ctx context.Context) ([]string, error) {
+	program, err := os.Executable()
+	if err != nil || strings.HasSuffix(strings.TrimSuffix(program, ".exe"), ".test") {
+		return nil, err
+	}
+	command := exec.CommandContext(ctx, program, "migrate:status")
+	command.Dir, command.Env = config.From(ctx).App.BasePath, append(os.Environ(), "NO_COLOR=1")
+	out, err := command.Output()
+	if err != nil {
+		return nil, failed("reading migrate:status", err)
+	}
+	return pendingIn(string(out)), nil
+}
+
+// pendingIn reads the answer of migrate:status.
+func pendingIn(status string) []string {
+	var names []string
+	for _, line := range pendingLine.FindAllStringSubmatch(status, -1) {
+		names = append(names, line[1])
+	}
+	return names
+}
+
+var pendingLine = regexp.MustCompile(`(?mi)^\s*(\d\w*)\s+pending(?:, out of order)?\s*$`)
 
 // pendingMigrations are those of the package and of the application that the
 // migrations table does not have.

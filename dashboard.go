@@ -59,6 +59,12 @@ type Widget struct {
 	Limit int `json:"limit"`
 	// Columns are the columns of latest.
 	Columns []string `json:"columns"`
+	// Stat answers the number of a stat, in place of Table. It may also answer
+	// the color; an empty one keeps Color.
+	Stat func(ctx context.Context) (value float64, color string, err error) `json:"-"`
+	// Gate hides the widget from who may not read. The screen it receives is
+	// empty.
+	Gate Gate `json:"-"`
 }
 
 // Condition is a filter of a [Widget]: a column, one of = != < <= > >= like in
@@ -236,6 +242,10 @@ func wholeOr(n float64) any {
 }
 
 func (p *Ptah) statWidget(ctx context.Context, w *Widget, company int64, today time.Time) (object, error) {
+	if w.Stat != nil {
+		value, color, err := w.Stat(ctx)
+		return object{"value": p.widgetNumber(value, w.Format), "raw": wholeOr(value), "color": color}, err
+	}
 	s, err := w.source(ctx, company)
 	if err != nil {
 		return nil, err
@@ -490,8 +500,9 @@ func (p *Ptah) widgetData(ctx context.Context, w *Widget, company int64) (object
 
 // drawWidget never fails the page: a widget with a mistake says so in its card.
 func (p *Ptah) drawWidget(r *web.Request, w *Widget, index int, company int64) object {
+	colors := []string{"primary", "success", "danger", "warn"}
 	out := object{
-		"type": firstFilled(w.Type, "stat"), "label": w.Label, "color": firstFilled(oneOf(w.Color, []string{"primary", "success", "danger", "warn"}), "primary"),
+		"type": firstFilled(w.Type, "stat"), "label": w.Label, "color": firstFilled(oneOf(w.Color, colors), "primary"),
 		"link": nil, "error": nil,
 	}
 	if w.Link != "" && isMenuURL(w.Link) {
@@ -519,6 +530,9 @@ func (p *Ptah) drawWidget(r *web.Request, w *Widget, index int, company int64) o
 		out["error"] = message
 		return out
 	}
+	if color := oneOf(textAt(asMap(data), "color"), colors); color != "" {
+		out["color"] = color
+	}
 	return merged(asMap(data), out)
 }
 
@@ -534,6 +548,15 @@ func (p *Ptah) showDashboard(r *web.Request) *web.Response {
 		w := &p.widgets[group][i]
 		if w.Permission != "" && p.cfg.enforced() {
 			allowed, err := p.canDo(r, w.Permission, Read)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if !allowed {
+				continue
+			}
+		}
+		if w.Gate != nil {
+			allowed, err := w.Gate.Allows(r, "", Read)
 			if err != nil {
 				return web.Fail(err)
 			}
