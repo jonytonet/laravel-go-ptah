@@ -34,10 +34,14 @@ func (p *Ptah) menuPayload(r *web.Request, path string) (object, error) {
 	}
 	extras, err := p.shellExtras(r, known)
 	logo, dark := p.cfg.Brand.logos()
-	return object{
+	out := object{
 		"data": data, "flat": flat, "personal": personal, "jump": p.showsJump(flat),
 		"brand": object{"name": config.From(r).App.Name, "logo": logo, "logo_dark": dark}, "shell": extras,
-	}, err
+	}
+	if p.cfg.Menus.GlobalSearch && known {
+		out["search"] = object{"url": globalSearchPath}
+	}
+	return out, err
 }
 
 // shellExtras says what else the bars show to this person.

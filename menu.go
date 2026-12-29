@@ -30,17 +30,22 @@ type MenuConfig struct {
 	// PTAH_SIDEBAR_JUMP and PTAH_SIDEBAR_JUMP_MIN set them.
 	Jump    bool
 	JumpMin int
+	// GlobalSearch adds the search of the top bar (Ctrl+K): the links of the
+	// menu and the records of the screens with GlobalSearch. PTAH_GLOBAL_SEARCH
+	// sets it.
+	GlobalSearch bool
 }
 
 func menuFrom(env *config.Env) MenuConfig {
 	return MenuConfig{
-		Driver:   env.String("PTAH_MENU_DRIVER", "config"),
-		Cache:    env.Bool("PTAH_MENU_CACHE", true),
-		CacheTTL: time.Duration(max(env.Int("PTAH_MENU_CACHE_TTL", 300), 1)) * time.Second,
-		MaxDepth: env.Int("PTAH_MENU_MAX_DEPTH", 4),
-		Personal: env.Bool("PTAH_MENU_PERSONAL", false),
-		Jump:     env.Bool("PTAH_SIDEBAR_JUMP", true),
-		JumpMin:  env.Int("PTAH_SIDEBAR_JUMP_MIN", 8),
+		Driver:       env.String("PTAH_MENU_DRIVER", "config"),
+		Cache:        env.Bool("PTAH_MENU_CACHE", true),
+		CacheTTL:     time.Duration(max(env.Int("PTAH_MENU_CACHE_TTL", 300), 1)) * time.Second,
+		MaxDepth:     env.Int("PTAH_MENU_MAX_DEPTH", 4),
+		Personal:     env.Bool("PTAH_MENU_PERSONAL", false),
+		Jump:         env.Bool("PTAH_SIDEBAR_JUMP", true),
+		JumpMin:      env.Int("PTAH_SIDEBAR_JUMP_MIN", 8),
+		GlobalSearch: env.Bool("PTAH_GLOBAL_SEARCH", false),
 	}
 }
 

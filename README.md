@@ -200,6 +200,8 @@ every key of the config. What Go resolves in another way:
 - **Tabs with a count.** `"tabs": [{"key": "late", "label": "Late", "color": "danger", "filters": [{"field":
   "due", "operator": "<", "value": "{today}"}]}]` puts tabs over the listing: "All 40, Late 3". From the
   command line: `--tab="late:label=Late:color=danger:where=due < {today};status IN open,partial"`.
+- **Search everything (Ctrl+K).** `PTAH_GLOBAL_SEARCH=true` puts a button in the top bar: the screens of
+  the menu, and the records of each screen that opts in, `ptah.NewScreen("clients", "clients").Page("/clients").GlobalSearch()`.
 - **Compare records.** `"compare": {"enabled": true}` adds "Compare" to the bar of the selected rows: 2
   to 10 records side by side, one line per field, with "Only differences".
 - **Link to the related record.** `"colsRelacaoLink": "clients"` turns the text of a relation into a
@@ -332,6 +334,7 @@ Reports.layout = ptahLayout;
 | `PTAH_MENU_MAX_DEPTH` | `4` | Depth of the database tree |
 | `PTAH_MENU_PERSONAL` | `false` | Personal menu (order, favourites, folders per user) |
 | `PTAH_SIDEBAR_JUMP` / `_MIN` | `true` / `8` | "Go to a screen" box in the sidebar, and from how many links |
+| `PTAH_GLOBAL_SEARCH` | `false` | Search everything (Ctrl+K): the menu, and the records of the screens that opt in |
 | `PTAH_CRUD_RESPONSIVE_CARDS` | `true` | The `auto` view becomes cards on a narrow screen |
 | `PTAH_CRUD_FILTER_PANEL` | `accordion` | `modal`: filters open in a dialog |
 | `PTAH_CRUD_ROW_ACTIONS` | `merged` | `columns`: row actions in their own columns |

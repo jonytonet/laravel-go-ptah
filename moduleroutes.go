@@ -60,6 +60,7 @@ func (p *Ptah) moduleRoutes(route *routing.Router) {
 	route.Get("/ptah/exports", p.exportsPanel)
 	route.Get("/ptah/api/me", p.showMe)
 	route.Get("/ptah/api/menu", p.showMenu)
+	route.Get(globalSearchPath, p.showGlobalSearch)
 	route.Put(personalMenuPath, p.updatePersonalMenu)
 	route.Get("/ptah/api/dashboard", p.showDashboard)
 	route.Get("/ptah/api/notifications", p.showNotifications)

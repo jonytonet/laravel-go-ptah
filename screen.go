@@ -19,6 +19,7 @@ type Screen struct {
 	// global config, which is not the same as the default.
 	configRoute         *string
 	hiddenFromMenu      bool
+	globalSearch        bool
 	history             bool
 	attachments         bool
 	hidden              []string
@@ -46,6 +47,10 @@ func (s *Screen) Icon(icon string) *Screen { s.icon = icon; return s }
 
 // HideFromMenu keeps the page and takes it out of the menu.
 func (s *Screen) HideFromMenu() *Screen { s.hiddenFromMenu = true; return s }
+
+// GlobalSearch puts the records of the screen in the search of the top bar
+// (Ctrl+K), when Config.Menus.GlobalSearch is on. The screen needs a Page.
+func (s *Screen) GlobalSearch() *Screen { s.globalSearch = true; return s }
 
 // Component sets the Inertia page that draws the screen, instead of Ptah/Crud.
 func (s *Screen) Component(name string) *Screen { s.component = strings.TrimSpace(name); return s }
