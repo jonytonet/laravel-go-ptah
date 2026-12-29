@@ -17,7 +17,7 @@ func document(t *testing.T, text string) map[string]any {
 }
 
 func edit(t *testing.T, config string) *editor {
-	return newEditor("products", document(t, config), false, true, true)
+	return newEditor("products", document(t, config), false, true, false, true)
 }
 
 // click runs an action with a form.
@@ -51,7 +51,7 @@ func TestEditorLoads(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
 	}
-	if len(ed.settings) != 53 {
+	if len(ed.settings) != 54 {
 		t.Errorf("got %d settings", len(ed.settings))
 	}
 	if got := edit(t, `{"crud": "Catalog/Product"}`).settings["permissionIdentifier"]; got != "pageProduct" {
@@ -155,7 +155,7 @@ func TestEditorBuilds(t *testing.T) {
 		"exportConfig": {"asyncExport": {"enabled": true}, "chunkSize": 10},
 		"totalizadores": {"columns": [{"field": "outside", "aggregate": "sum"}, {"field": "price", "aggregate": "sum"}]},
 		"masterDetail": [{"model": "A", "foreignKey": "a"}, {"model": "B", "foreignKey": "b"}], "formDraft": {"exclude": ["x"]}}`)
-	ed := newEditor("products", existing, false, true, true)
+	ed := newEditor("products", existing, false, true, false, true)
 	ed.apply(document(t, `{"columns": [
 			{"colsNomeFisico": "status", "colsTipo": "select", "colsSelect": "On;a;;Off;i", "totalizadorEnabled": false, "colsPermission": "  "},
 			{"colsNomeFisico": "price", "totalizadorEnabled": true, "totalizadorType": "AVG"},

@@ -210,6 +210,9 @@ func settingsSummary(cfg map[string]any) (out ordered) {
 	}
 	put("kanban", at(cfg, "kanbanConfig", "field"))
 	put("calendar", at(cfg, "calendarConfig", "start"))
+	if !phpEmpty(objectAt(cfg, "compare")["enabled"]) {
+		put("compare", true)
+	}
 	put("groupBy", cfg["groupBy"])
 	put("companyField", cfg["companyField"])
 	put("rowLink", cfg["configLinkLinha"])

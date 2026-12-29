@@ -34,7 +34,7 @@ func (e *engine) schema() object {
 			"canRead": true, "canCreate": e.perms.create, "canUpdate": e.perms.update, "canDelete": e.perms.delete,
 			"canRestore": e.perms.restore, "canExport": e.perms.export,
 		},
-		"bulkActions": bulk, "selectable": e.perms.delete || len(bulk) > 0,
+		"bulkActions": bulk, "selectable": e.perms.delete || len(bulk) > 0 || e.compareEnabled(),
 		"export":      object{"enabled": exporting, "formats": listOf(e.cfg.exportFormats())},
 		"trash":       e.cfg.allows("restore") && e.cfg.softDeletes(),
 		"defaults":    object{"sort": e.sort, "direction": e.direction, "per_page": e.pageSize()},
@@ -68,12 +68,16 @@ func optionList(options []option) any {
 // features are what else is on in the screen for this person.
 func (e *engine) features() object {
 	copyCell, set := asMap(e.cfg.raw["uiPreferences"])["copyCell"]
-	return object{
+	out := object{
 		"history": e.historyEnabled(), "attachments": e.attachmentsEnabled(), "attachmentsWrite": e.attachmentsWritable(), "import": e.importEnabled(),
 		"kanban": e.kanbanEnabled(), "calendar": e.calendarEnabled(), "formDraft": e.draftEnabled(), "masterDetail": !phpEmpty(e.cfg.raw["masterDetail"]), "quickDates": true, "advancedSearch": true,
 		"responsiveCards": e.app.cfg.ResponsiveCards, "copyCell": !set || !phpEmpty(copyCell), "undoDelete": e.cfg.softDeletes(),
 		"filterModal": e.app.cfg.FilterPanel == "modal", "rowActionsMerged": e.app.cfg.RowActions != "columns",
 	}
+	if e.compareEnabled() {
+		out["compare"] = true
+	}
+	return out
 }
 
 func (cfg *screenConfig) exportFormats() []string {

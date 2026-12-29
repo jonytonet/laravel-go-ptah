@@ -200,6 +200,8 @@ every key of the config. What Go resolves in another way:
 - **Tabs with a count.** `"tabs": [{"key": "late", "label": "Late", "color": "danger", "filters": [{"field":
   "due", "operator": "<", "value": "{today}"}]}]` puts tabs over the listing: "All 40, Late 3". From the
   command line: `--tab="late:label=Late:color=danger:where=due < {today};status IN open,partial"`.
+- **Compare records.** `"compare": {"enabled": true}` adds "Compare" to the bar of the selected rows: 2
+  to 10 records side by side, one line per field, with "Only differences".
 - **Link to the related record.** `"colsRelacaoLink": "clients"` turns the text of a relation into a
   link to `/clients?f[id]=<key>`. It stays plain text for a person who may not read that screen.
 - **Classes.** A name that is a class in PHP is a name registered in Go, with the methods above.
@@ -334,6 +336,7 @@ Reports.layout = ptahLayout;
 | `PTAH_CRUD_FILTER_PANEL` | `accordion` | `modal`: filters open in a dialog |
 | `PTAH_CRUD_ROW_ACTIONS` | `merged` | `columns`: row actions in their own columns |
 | `PTAH_CRUD_FORM_DRAFT` | `false` | Form draft on screens without `formDraft.enabled` |
+| `PTAH_CRUD_COMPARE` | `false` | Compare the selected records, on screens without `compare.enabled` |
 | `PTAH_CRUD_CONFLICT_CHECK` | `true` | Two people on the same record, on screens without `conflictCheck.enabled` |
 | `PTAH_MASK_PRESETS` | (empty) | Mask presets on (`br`: cpf, cnpj, document, cep, phone, plate, pis, state registration) |
 | `PTAH_EXPORT_DISK` / `_PATH` | `local` / `ptah-exports` | Where queued exports are written |

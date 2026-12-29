@@ -49,6 +49,9 @@ type Config struct {
 	// was open, and asks when both changed the same field, in the screens whose
 	// config does not say. PTAH_CRUD_CONFLICT_CHECK sets it.
 	ConflictCheck bool
+	// Compare shows the selected records side by side, in the screens whose config
+	// does not say. PTAH_CRUD_COMPARE sets it.
+	Compare bool
 	// AttachmentDisk is a private disk. PTAH_ATTACHMENTS_DISK sets it.
 	AttachmentDisk string
 	// AttachmentMaxKB is the largest attached file. PTAH_ATTACHMENTS_MAX_KB sets
@@ -176,6 +179,7 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 		MaskPresets:     strings.Split(env.String("PTAH_MASK_PRESETS", ""), ","),
 		FormDraft:       env.Bool("PTAH_CRUD_FORM_DRAFT", false),
 		ConflictCheck:   env.Bool("PTAH_CRUD_CONFLICT_CHECK", true),
+		Compare:         env.Bool("PTAH_CRUD_COMPARE", false),
 		AttachmentDisk:  env.String("PTAH_ATTACHMENTS_DISK", "local"),
 		AttachmentMaxKB: int64(env.Int("PTAH_ATTACHMENTS_MAX_KB", 10240)),
 		AttachmentTypes: env.String("PTAH_ATTACHMENTS_MIMES", defaultAttachments),
@@ -254,6 +258,7 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Get("/columns", p.showColumns)
 		route.Post("/columns/reset", p.resetColumns)
 		route.Post("/bulk", p.runBulk)
+		route.Post("/compare", p.compareRecords)
 		route.Get("/lookup/{field}", p.lookupOptions)
 		route.Post("/lookup/{field}", p.lookupOptions)
 		route.Get("/filters/meta", p.filtersMeta)
