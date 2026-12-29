@@ -1,6 +1,7 @@
 package ptah
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -27,6 +28,8 @@ type Screen struct {
 	locked              []lockedFilter
 	gate                Gate
 	hooks               *Hooks
+	// defaults is the JSON of the config of DefaultConfig.
+	defaults string
 }
 
 // lockedFilter is a column = value in every query and every write. Only the
@@ -87,6 +90,32 @@ func (s *Screen) Gate(gate Gate) *Screen { s.gate = gate; return s }
 // Hooks sets the functions that run around the writes of the screen.
 func (s *Screen) Hooks(hooks Hooks) *Screen { s.hooks = &hooks; return s }
 
+// DefaultConfig is the config of the screen while crud_configs has none for it,
+// with the keys of the config editor. It is how a plugin brings a screen that is
+// ready to use. What somebody saves in the editor replaces it.
+func (s *Screen) DefaultConfig(config map[string]any) *Screen {
+	s.defaults = string(encodeJSON(config))
+	return s
+}
+
+// orDefault is the stored config, or the default one.
+func (s *Screen) orDefault(stored map[string]any) (map[string]any, error) {
+	if stored != nil {
+		return stored, nil
+	}
+	return parsedConfig(s.defaults)
+}
+
+// ScreenKeys are the keys of the registered screens.
+func ScreenKeys(ctx context.Context) []string {
+	list := servicesOf(ctx).screens
+	keys := make([]string, 0, len(list))
+	for _, s := range list {
+		keys = append(keys, s.key)
+	}
+	return keys
+}
+
 func (s *Screen) route() string {
 	if s.configRoute != nil {
 		return *s.configRoute
@@ -112,6 +141,11 @@ func (list screens) validate() error {
 			return fmt.Errorf("ptah: the screen %q has an invalid table name %q", s.key, s.table)
 		case seen[s.key]:
 			return fmt.Errorf("ptah: the screen %q is registered twice", s.key)
+		}
+		if config, err := parsedConfig(s.defaults); err != nil {
+			return fmt.Errorf("ptah: the default config of the screen %q: %w", s.key, err)
+		} else if problem, _ := checkConfig(config, func(string) (bool, error) { return true, nil }); problem != nil {
+			return fmt.Errorf("ptah: the default config of the screen %q: %w", s.key, problem)
 		}
 		seen[s.key] = true
 	}

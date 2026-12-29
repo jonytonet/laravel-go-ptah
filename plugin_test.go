@@ -237,3 +237,21 @@ func TestFieldTypeWithoutItsPlugin(t *testing.T) {
 		t.Errorf("doctor: %v", text)
 	}
 }
+
+func TestDefaultConfig(t *testing.T) {
+	screen := ptah.NewScreen("orders", "orders").DefaultConfig(map[string]any{
+		"displayName": "From the plugin", "permissions": map[string]any{"showDeleteButton": false},
+		"cols": []any{map[string]any{"colsNomeFisico": "note", "colsNomeLogico": "Remark"}},
+	})
+	client := newApp(t, ptah.New().Screens(screen), modules(map[string]string{"PTAH_CONFIG_EDITOR": "true"}))
+	run(t, client, "delete from crud_configs where model = 'orders'")
+	me := as(t, client, 1)
+	const schema, editor = "/ptah/api/crud/orders/schema", "/ptah/api/crud/orders/config"
+	me.want(200, "GET", schema, nil, "columns.0.label: Remark", "permissions.canDelete: false")
+	opened := me.want(200, "GET", editor, nil)
+	if text := fmt.Sprint(opened); !strings.Contains(text, "From the plugin") || !strings.Contains(text, "Remark") {
+		t.Errorf("the editor opens the default config: %.400s", text)
+	}
+	configure(t, client, "orders", "", `{"cols": [{"colsNomeFisico": "note", "colsNomeLogico": "Mine"}]}`)
+	me.want(200, "GET", schema, nil, "columns.0.label: Mine", "permissions.canDelete: true")
+}

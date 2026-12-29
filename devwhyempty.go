@@ -103,7 +103,7 @@ func (p *Ptah) whyEmpty(ctx context.Context, model string, v viewer) (*emptyRepo
 	if err != nil {
 		return nil, err
 	}
-	if stored == nil {
+	if stored == nil && s.defaults == "" {
 		out.fail("no crud_config for %q — the screen lists every column of the table", s.table)
 	}
 	e, err := p.openAs(ctx, s.key, v)

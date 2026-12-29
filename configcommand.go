@@ -214,6 +214,9 @@ func (s *configScreen) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	config, err := findStoredConfig(ctx, table, s.route)
+	if screen := servicesOf(ctx).screens.byTable(table); err == nil && screen != nil {
+		config, err = screen.orDefault(config)
+	}
 	if err != nil {
 		return err
 	}

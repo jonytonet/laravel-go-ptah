@@ -18,6 +18,11 @@ API; a patch release only fixes.
 - **`plugins/br`**: the field types `br.cep`, `br.cnpj`, `br.cpf`, `br.phone`, and `br.pix`. The CEP
   and the CNPJ fill other fields of the form (`colsFill`), from BrasilAPI with ViaCEP as the reserve; it can be
   turned off.
+- **`plugins/webhooks`**: sends the records that change to other systems, signed (HMAC-SHA256),
+  with five attempts and two screens for a MASTER: Webhooks and Deliveries. The delivery is stored with the record, so a
+  stopped queue loses nothing.
+- For plugins: `Screen.DefaultConfig`, the config of a screen while nobody saved one; `CanManageStructure`, `NotifyMasters`, and
+  `ScreenKeys`.
 - The mask rule `alnum_upper`: letters and digits, stored in upper case.
 - `ptah:map` lists the plugins, `ptah:config:doctor` reports a field type whose plugin is missing, and
   `ptah:check` a `colsFill` that points at no column.

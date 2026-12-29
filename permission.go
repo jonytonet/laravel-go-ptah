@@ -446,7 +446,11 @@ func CompaniesFor(ctx context.Context, user int64, key string, action Action) ([
 	return out, err
 }
 
-// canManageStructure: companies, the menu, and the settings.
+// CanManageStructure reports whether the person of a request may open the
+// administration screens: a MASTER or, with the permissions module off, anyone
+// when PTAH_STRUCTURE_EDITOR is on.
+func CanManageStructure(r *web.Request) (bool, error) { return servicesOf(r).canManageStructure(r) }
+
 func (p *Ptah) canManageStructure(r *web.Request) (bool, error) {
 	if p.cfg.Permissions {
 		return p.isMaster(r)
@@ -513,6 +517,9 @@ func (p *Ptah) identifierOf(ctx context.Context, s *Screen) (string, error) {
 		return known, nil
 	}
 	stored, err := currentConfig(ctx, s.table, s.route())
+	if err == nil {
+		stored, err = s.orDefault(stored)
+	}
 	if err != nil {
 		return "", err
 	}

@@ -177,6 +177,24 @@ func (p *Ptah) notifyStaff(ctx context.Context, n Notification, company, except 
 	return p.notifyMany(ctx, users, n, except)
 }
 
+// NotifyMasters sends a notification to everyone with a MASTER role.
+func NotifyMasters(ctx context.Context, n Notification) error {
+	p := servicesOf(ctx)
+	if exists, err := newCatalog("", nil).hasTable(ctx, "ptah_user_roles"); !exists || err != nil || !p.cfg.Notifications.Enabled {
+		return err
+	}
+	rows, err := selectRecords(ctx, frag(`select distinct ur.user_id from ptah_user_roles ur `+activeRole+`
+		where ur.is_active and ur.deleted_at is null and r.is_master order by ur.user_id`))
+	if err != nil {
+		return failed("reading the MASTERs", err)
+	}
+	var users []int64
+	for _, row := range rows {
+		users = append(users, intValue(row["user_id"]))
+	}
+	return p.notifyMany(ctx, users, n, 0)
+}
+
 // NotifyAll sends a notification to every person of the application.
 func NotifyAll(ctx context.Context, n Notification) error {
 	p := servicesOf(ctx)

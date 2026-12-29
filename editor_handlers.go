@@ -232,6 +232,9 @@ func (p *Ptah) editorOf(ctx context.Context, s *Screen) (*editor, error) {
 		return nil, err
 	}
 	stored, err := findStoredConfig(ctx, s.table, s.route())
+	if err == nil {
+		stored, err = s.orDefault(stored)
+	}
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
@@ -375,6 +378,9 @@ func (p *Ptah) updateConfig(r *web.Request) *web.Response {
 		return wrong.respond()
 	}
 	existing, err := findStoredConfig(r, s.table, s.route())
+	if err == nil {
+		existing, err = s.orDefault(existing)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

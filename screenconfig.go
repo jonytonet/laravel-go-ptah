@@ -173,6 +173,9 @@ func (p *Ptah) loadConfig(ctx context.Context, s *Screen) (*screenConfig, error)
 		return nil, err
 	}
 	stored, err := currentConfig(ctx, s.table, s.route())
+	if err == nil {
+		stored, err = s.orDefault(stored)
+	}
 	if err != nil {
 		return nil, err
 	}

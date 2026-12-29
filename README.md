@@ -78,7 +78,7 @@ Without that module, create the user with a seeder of yours. After the install, 
 - **Visual config editor**, and the same thing from the command line
 - **Modules**, each one optional: login with 2FA and sessions, menu, companies, roles and
   permissions, notifications, settings, AI assistant
-- **Plugins**, with Brazilian fields ready: CEP, CNPJ, CPF, phone, and Pix key
+- **Plugins**, with two ready: Brazilian fields (CEP, CNPJ, CPF, phone, and Pix key), and webhooks
 - **Appearance** per person: light and dark, accent, density, font size; English and Portuguese
 - **For developers and agents**: `ptah:map`, `ptah:check`, `ptah:why-empty`, an MCP server, skills, and
   a JSON Schema of the config
@@ -253,6 +253,45 @@ service does not answer in 3 seconds, the form goes on without it.
 does not answer goes to [ViaCEP](https://viacep.com.br). Answers stay in the cache for 30 days. `br.Offline()`
 turns the services off, and `br.Services(...)` points at your own copy.
 
+### `plugins/webhooks`: send the records to other systems
+
+```go
+ptah.New().Plugins(webhooks.New())
+```
+
+It sends the records that change to other systems. Two screens, only for a MASTER (or for everyone, with the
+permissions module off and `PTAH_STRUCTURE_EDITOR=true`): **Webhooks**, with who receives what, and
+**Deliveries**, with the status, the attempts, the answer, and the action "Send again". Run `laravel migrate`
+after you add it, and keep `laravel queue:work` and the schedule running.
+
+Each delivery is a `POST`:
+
+```text
+X-Ptah-Event: updated
+X-Ptah-Delivery: 42
+X-Ptah-Timestamp: 1798560000
+X-Ptah-Signature: sha256=5f0c...
+
+{"event": "updated", "screen": "orders", "record_id": "7", "company_id": 1, "user_id": "3",
+ "before": {...}, "after": {...}, "changes": {"status": ["open", "paid"]}, "occurred_at": "2026-12-29T12:00:00Z"}
+```
+
+- **Signature.** The HMAC-SHA256, with the secret of the webhook, of the timestamp, a dot, and the body.
+  `webhooks.Verify(secret, r.Header, body)` checks it and refuses what is more than 5 minutes old. The secret is
+  typed in the form, stored encrypted, and never shown again.
+- **Nothing is lost.** The delivery is stored in the transaction of the record. The queue sends it, and
+  `ptah:webhooks-send`, every minute, takes what is waiting. The same delivery may arrive twice: compare
+  `X-Ptah-Delivery`.
+- **Attempts.** Any answer other than 2xx is tried again after 1 minute, 5 minutes, 30 minutes, and 2 hours. After
+  the fifth attempt it is "failed", and the MASTERs get a notification, once a day for each webhook.
+- **Addresses.** Only https, and never the internal network, checked when connecting. Redirects are not followed, and
+  no proxy is used. The `local` and `testing` environments accept any address. For a system of your own network:
+  `webhooks.Allow("erp.internal")`.
+- **What is sent**: the whole record, without the hidden columns of the screen. A webhook of one company receives only
+  the records of that company.
+- **Cleaning.** `ptah:webhooks-prune`, every day, deletes the finished deliveries of more than 30 days ago
+  (`webhooks.Keep(days)`).
+
 ### Writing one
 
 ```go
@@ -280,6 +319,7 @@ func (Audit) Register(r *ptah.Registry) error {
   there is no extra query.
 - The columns with secrets, and the hidden ones of the screen, are never in an event.
 - `ptah.RecordChanged` tells the plugins about a write your own code did.
+- A screen of a plugin brings its columns with `Screen.DefaultConfig`. What somebody saves in the editor replaces them.
 
 ## Generators
 
