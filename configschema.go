@@ -13,7 +13,7 @@ import (
 
 var (
 	configKinds = []string{
-		"text", "textarea", "number", "date", "datetime", "select", "searchdropdown", "boolean", "file", "image", "color", "time",
+		"text", "textarea", "richtext", "number", "date", "datetime", "select", "searchdropdown", "boolean", "file", "image", "color", "time",
 		"datetime-local", "range", "email", "url", "tel", "password",
 	}
 	configRenderers = []string{

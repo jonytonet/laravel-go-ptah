@@ -74,9 +74,11 @@ func (e *engine) comparison(ctx context.Context, given []any) (object, error) {
 	fields := []any{}
 	for _, c := range cols {
 		var cells []string
+		whole := *c
+		whole.whole = true
 		for i, row := range rows {
 			value := row[c.field]
-			cells = append(cells, e.relationLink(c, value, e.app.cell(c, shown.at(c, i, value), row)))
+			cells = append(cells, e.relationLink(c, value, e.app.cell(&whole, shown.at(c, i, value), row)))
 		}
 		same := !slices.ContainsFunc(cells, func(cell string) bool { return cell != cells[0] })
 		fields = append(fields, object{"field": c.field, "label": c.label, "same": same, "cells": cells})

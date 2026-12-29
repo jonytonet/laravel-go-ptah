@@ -187,6 +187,9 @@ func (p *Ptah) historyValue(c *column, v any) string {
 		}
 		return p.t("bool_no")
 	}
+	if c.kind == "richtext" && isScalar(v) {
+		return richText(phpString(v))
+	}
 	if isScalar(v) {
 		return phpString(v)
 	}

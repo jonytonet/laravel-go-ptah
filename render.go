@@ -86,6 +86,14 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 			value = label
 		}
 	}
+	// The list shows the text of a formatted one, never its tags.
+	if text, ok := value.(string); ok && c.kind == "richtext" {
+		if renderer == "" && !c.whole {
+			value = richTextExcerpt(text)
+		} else {
+			value = richText(text)
+		}
+	}
 	html := p.render(renderer, c, value, row)
 
 	icon, style, class := c.text("colsCellIcon"), c.text("colsCellStyle"), c.text("colsCellClass")

@@ -229,7 +229,7 @@ func (e *engine) searchFilters(ctx context.Context) ([]filter, error) {
 	fold := false
 	for _, c := range e.cfg.cols {
 		_, _, related := c.relation()
-		textual := slices.Contains([]string{"text", "select", "textarea", "email", "tel", "url"}, c.kind)
+		textual := slices.Contains([]string{"text", "select", "textarea", "richtext", "email", "tel", "url"}, c.kind)
 		if e.hidden(c.field) || !c.searchable() || !related && !textual {
 			continue
 		}
@@ -379,7 +379,7 @@ func (e *engine) columnFilters(ctx context.Context, c *column, value any, op str
 		text = e.app.searchedText(c, text)
 		value = text
 	}
-	textual := slices.Contains([]string{"text", "textarea", "email", "tel", "url"}, c.kind)
+	textual := slices.Contains([]string{"text", "textarea", "richtext", "email", "tel", "url"}, c.kind)
 	kind := inferKind(c.field, value)
 	if textual {
 		kind = textFilter

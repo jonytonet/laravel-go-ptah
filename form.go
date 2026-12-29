@@ -129,6 +129,7 @@ func (cfg *screenConfig) formData(record Record) map[string]any {
 			data[c.field] = ""
 		}
 	}
+	cfg.cleanTexts(data)
 	return data
 }
 
@@ -464,6 +465,7 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 		return web.Fail(err)
 	}
 	sent, uploads := body.data, body.files
+	e.cfg.cleanTexts(sent)
 	var writable []*column
 	for _, c := range e.cfg.form() {
 		if c.saved() {

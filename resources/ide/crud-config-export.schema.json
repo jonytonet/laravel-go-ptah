@@ -42,6 +42,7 @@
                                 "enum": [
                                     "text",
                                     "textarea",
+                                    "richtext",
                                     "number",
                                     "date",
                                     "datetime",
@@ -1009,7 +1010,7 @@
         },
         "table": {
             "type": "string",
-            "description": "The table of the screen (laravel-go-ptah, Go, and laravel-rust-ptah, Rust): the key of the config there"
+            "description": "The table of the screen (laravel-rust-ptah, Rust): the key of the config there"
         }
     }
 }

@@ -305,6 +305,12 @@ func (e *engine) importValue(ctx context.Context, c *column, cell any) (value an
 		}
 		return refuse("import_not_option")
 
+	case c.kind == "richtext":
+		if clean := cleanRichText(text); clean != "" {
+			return clean, "", nil
+		}
+		return nil, "", nil
+
 	case c.kind == "boolean":
 		switch headerKey(text) {
 		case "1", "sim", "s", "yes", "y", "true", "verdadeiro", "x":

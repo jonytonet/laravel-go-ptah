@@ -71,6 +71,9 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 			if c.kind == "password" || !isScalar(value) {
 				value = nil
 			}
+			if text, ok := value.(string); ok && c.kind == "richtext" {
+				value = richText(text)
+			}
 			cells[c.field] = object{"value": value, "html": html}
 		}
 		data = append(data, object{

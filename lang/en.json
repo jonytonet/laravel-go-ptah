@@ -483,6 +483,7 @@
  "cfg_col_type_select": "select — Selection",
  "cfg_col_type_text": "text — Text",
  "cfg_col_type_textarea": "textarea — Long Text",
+ "cfg_col_type_richtext": "richtext — Formatted Text",
  "cfg_col_valid_after": "Date After (after:date)",
  "cfg_col_valid_alpha": "Letters only",
  "cfg_col_valid_alphanum": "Letters + numbers",

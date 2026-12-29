@@ -483,6 +483,7 @@
  "cfg_col_type_select": "select — Seleção",
  "cfg_col_type_text": "text — Texto",
  "cfg_col_type_textarea": "textarea — Texto Longo",
+ "cfg_col_type_richtext": "richtext — Texto Formatado",
  "cfg_col_valid_after": "Data Após (after:data)",
  "cfg_col_valid_alpha": "Somente letras",
  "cfg_col_valid_alphanum": "Letras + números",

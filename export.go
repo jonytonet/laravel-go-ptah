@@ -487,6 +487,9 @@ func (e *engine) exportCell(c *column, row Record, related any) exportCell {
 		return textCell(string(encodeJSON(raw)))
 	}
 	text := scalarText(raw)
+	if c.kind == "richtext" {
+		return textCell(richText(text))
+	}
 	for _, o := range c.options {
 		if o.value == text {
 			return textCell(o.label)

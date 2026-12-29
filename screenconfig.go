@@ -37,6 +37,8 @@ type column struct {
 	rules               []string
 	real                bool
 	visible, filterable bool
+	// whole asks for the whole text of a richtext cell, not only its start.
+	whole bool
 	// raw is the whole JSON of the column, for the keys only the listing reads.
 	raw map[string]any
 }
