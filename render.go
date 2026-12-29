@@ -94,6 +94,13 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 			value = richText(text)
 		}
 	}
+	if c.isRepeater() {
+		text := c.repeaterText(value)
+		if !c.whole {
+			text = shortText(text)
+		}
+		value = text
+	}
 	html := p.render(renderer, c, value, row)
 
 	icon, style, class := c.text("colsCellIcon"), c.text("colsCellStyle"), c.text("colsCellClass")

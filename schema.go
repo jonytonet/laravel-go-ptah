@@ -137,6 +137,9 @@ func (p *Ptah) formFields(cfg *screenConfig) []any {
 			}
 			field["maskPlaceholder"], field["inputMode"], field["maxLength"] = m.placeholder(), m.inputMode(), m.maxLength()
 		}
+		if c.isRepeater() {
+			field["repeater"] = c.repeaterSchema()
+		}
 		out = append(out, field)
 	}
 	return out

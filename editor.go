@@ -462,7 +462,7 @@ func (ed *editor) addField() {
 		"colsRenderer":   "", "colsRendererBadges": []any{}, "colsRendererCurrency": "BRL", "colsRendererCents": false, "colsRendererDecimals": int64(2),
 		"colsRendererMaxChars": int64(50), "colsRendererLinkTemplate": "", "colsRendererLinkLabel": "", "colsRendererLinkNewTab": false,
 		"colsRendererBoolTrue": ed.yes, "colsRendererBoolFalse": ed.no, "colsRendererImageWidth": int64(40),
-		"colsMask": "", "colsMaskTransform": "", "colsRelacaoNested": "", "colsRelacaoLink": "", "colsValidations": []any{}, "colsSDTipo": "model", "colsSDInitWithData": true,
+		"colsMask": "", "colsMaskTransform": "", "colsRelacaoNested": "", "colsRelacaoLink": "", "colsRepeater": "", "colsValidations": []any{}, "colsSDTipo": "model", "colsSDInitWithData": true,
 		"colsCellStyle": "", "colsCellClass": "", "colsCellIcon": "", "colsMinWidth": "",
 	}
 	ed.lists["columns"] = append(ed.lists["columns"], ed.resolveJoins(merged(defaults, ed.form)))

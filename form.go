@@ -129,7 +129,7 @@ func (cfg *screenConfig) formData(record Record) map[string]any {
 			data[c.field] = ""
 		}
 	}
-	cfg.cleanTexts(data)
+	cfg.tidy(data, true)
 	return data
 }
 
@@ -465,7 +465,7 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 		return web.Fail(err)
 	}
 	sent, uploads := body.data, body.files
-	e.cfg.cleanTexts(sent)
+	e.cfg.tidy(sent, editing)
 	var writable []*column
 	for _, c := range e.cfg.form() {
 		if c.saved() {
@@ -543,6 +543,9 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 			continue
 		}
 		data[c.field] = e.app.storedValue(c, value)
+		if c.isRepeater() && c.nullable && len(asList(value)) == 0 {
+			data[c.field] = nil
+		}
 	}
 
 	// The new files go to the disk first; the old ones leave after the write.
@@ -635,7 +638,15 @@ func (e *engine) save(r *web.Request, current Record) *web.Response {
 
 // problems are the errors of the form, one per field.
 func (e *engine) problems(ctx context.Context, cols []*column, checked, merged map[string]any, files map[string]*web.Upload, current Record) (map[string]any, error) {
-	errors := e.app.validate(ctx, cols, checked)
+	errors := e.app.validate(ctx, slices.DeleteFunc(slices.Clone(cols), (*column).isRepeater), checked)
+	for _, c := range cols {
+		if !c.isRepeater() {
+			continue
+		}
+		if problem := e.app.repeaterProblem(c, c.repeaterRows(checked[c.field])); problem != "" {
+			errors[c.field] = problem
+		}
+	}
 	for _, c := range cols {
 		if file := files[c.field]; file != nil {
 			if problem := e.app.uploadProblem(c, file); problem != "" {

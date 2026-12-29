@@ -13,7 +13,7 @@ import (
 
 var (
 	configKinds = []string{
-		"text", "textarea", "richtext", "number", "date", "datetime", "select", "searchdropdown", "boolean", "file", "image", "color", "time",
+		"text", "textarea", "richtext", "repeater", "number", "date", "datetime", "select", "searchdropdown", "boolean", "file", "image", "color", "time",
 		"datetime-local", "range", "email", "url", "tel", "password",
 	}
 	configRenderers = []string{
@@ -182,6 +182,13 @@ func checkColumn(c map[string]any, path string) *configError {
 			return invalidOption("cols", path+".colsTipo", field, kind, configKinds, "column type")
 		case kind == "select" && phpEmpty(c["colsSelect"]):
 			return missingDependency(path+".colsSelect", field, "colsSelect")
+		case kind == "repeater":
+			switch fields, problem := parseRepeater(c["colsRepeater"]); {
+			case problem != "":
+				return &configError{message: fmt.Sprintf("The list \"%s\" has a mistake: %s", field, problem), path: path + ".colsRepeater", section: "cols", field: field}
+			case len(fields) == 0:
+				return missingDependency(path+".colsRepeater", field, "colsRepeater")
+			}
 		case kind == "searchdropdown" && phpEmpty(c["colsSDModel"]) && phpEmpty(c["colsSDService"]):
 			return missingDependency(path, field, "colsSDModel or colsSDService")
 		}

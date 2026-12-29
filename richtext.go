@@ -173,11 +173,7 @@ func richText(source string) string { return plainRichText(cleanRichText(source)
 
 // richTextExcerpt is the start of the text, for a cell.
 func richTextExcerpt(source string) string {
-	text := richText(source)
-	if runes := []rune(text); len(runes) > richExcerpt {
-		return strings.TrimRight(string(runes[:richExcerpt]), " ") + "…"
-	}
-	return text
+	return shortText(richText(source))
 }
 
 func plainRichText(clean string) string {
@@ -271,11 +267,14 @@ func escapeRichText(text string) string {
 	return strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(text)
 }
 
-// cleanTexts writes the formatted texts of a form again: on opening, since
-// another person or an import wrote the record, and on saving, since the
-// browser wrote the field.
-func (cfg *screenConfig) cleanTexts(data map[string]any) {
+// tidy writes the formatted texts and the lines of a form again: on opening,
+// since another person or an import wrote the record, and on saving, since the
+// browser wrote the field. In a new record nil is a field nobody filled in.
+func (cfg *screenConfig) tidy(data map[string]any, known bool) {
 	for _, c := range cfg.form() {
+		if value, given := data[c.field]; given && c.isRepeater() && (known || value != nil) {
+			data[c.field] = c.repeaterRows(value)
+		}
 		if text, ok := data[c.field].(string); ok && c.kind == "richtext" {
 			data[c.field] = cleanRichText(text)
 		}

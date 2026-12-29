@@ -341,6 +341,10 @@ func configuredColumn(raw map[string]any, columns []tableColumn, aliases []strin
 	// A dot or a custom method has no single column to sort by, and the legacy
 	// colsOrderBy: false turns sorting off.
 	c.sortable = !strings.Contains(field, ".") && textAt(raw, "colsMetodoCustom") == "" && !isFalse(raw["colsOrderBy"])
+	if c.isRepeater() {
+		// The lines are JSON: there is nothing to sort or filter by.
+		c.sortable, c.filterable = false, false
+	}
 	if c.real {
 		c.dataType, c.nullable = columns[i].dataType, columns[i].nullable
 		c.writable = !isFalse(raw["colsGravar"])

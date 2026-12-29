@@ -175,6 +175,9 @@ func momentText(v any) string {
 }
 
 func (p *Ptah) historyValue(c *column, v any) string {
+	if c.isRepeater() {
+		v = c.repeaterText(v)
+	}
 	if v == nil || v == "" {
 		return "—"
 	}

@@ -483,6 +483,9 @@ func (e *engine) exportCell(c *column, row Record, related any) exportCell {
 		}
 		return textCell(e.app.t("export_no"))
 	}
+	if c.isRepeater() {
+		return textCell(c.repeaterText(raw))
+	}
 	if !isScalar(raw) {
 		return textCell(string(encodeJSON(raw)))
 	}

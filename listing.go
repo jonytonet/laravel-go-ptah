@@ -68,6 +68,9 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 				// The sum of an integer column comes back as numeric.
 				value = int64(phpFloat(text))
 			}
+			if c.isRepeater() {
+				value = c.repeaterText(value)
+			}
 			if c.kind == "password" || !isScalar(value) {
 				value = nil
 			}
