@@ -190,6 +190,12 @@ func (a *audit) handlers() {
 			a.say(levelError, "hook not run", name, "'%s' is declared in the config, and only the functions of Screen.Hooks run", code)
 		}
 	}
+	for _, tab := range asList(a.config["tabs"]) {
+		if problem := tabProblem(tab); problem != "" {
+			key, _ := at(tab, "key").(string)
+			a.say(levelError, "tab not shown", "'"+firstFilled(key, "?")+"'", "%s", problem)
+		}
+	}
 	for _, item := range itemsOf(a.config["bulkActions"]) {
 		if handler, _, ok := strings.Cut(textAt(item, "method"), "@"); ok && a.p.bulk[handler] == nil && a.p.bulk[shortClass(handler)] == nil {
 			a.say(levelError, "bulk action without a handler", "'"+firstFilled(textAt(item, "action"), "?")+"'", "'%s' was not registered with Ptah.BulkHandler, so the action does nothing", handler)

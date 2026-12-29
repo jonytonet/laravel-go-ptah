@@ -51,7 +51,7 @@ func TestEditorLoads(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
 	}
-	if len(ed.settings) != 52 {
+	if len(ed.settings) != 53 {
 		t.Errorf("got %d settings", len(ed.settings))
 	}
 	if got := edit(t, `{"crud": "Catalog/Product"}`).settings["permissionIdentifier"]; got != "pageProduct" {

@@ -215,6 +215,7 @@ func settingsSummary(cfg map[string]any) (out ordered) {
 	put("rowLink", cfg["configLinkLinha"])
 	put("masterDetail", size(cfg["masterDetail"]))
 	put("bulkActions", size(cfg["bulkActions"]))
+	put("tabs", size(cfg["tabs"]))
 	put("notifications", size(at(cfg, "notifications", "rules")))
 	return out
 }

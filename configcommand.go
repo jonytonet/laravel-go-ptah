@@ -22,7 +22,7 @@ func configCommands() []laravel.Command {
 }
 
 // configSections are the parts of a config that --only and --skip name.
-var configSections = []string{"columns", "actions", "filters", "styles", "joins", "general", "permissions"}
+var configSections = []string{"columns", "actions", "filters", "styles", "joins", "tabs", "general", "permissions"}
 
 // chosenSections are the sections to work on. Without --only and --skip, all.
 func chosenSections(only, skip []string) ([]string, error) {
@@ -136,6 +136,9 @@ func (d *configDraft) summarize(c *console.Console) {
 	} {
 		c.Linef("- %s: %d", line.name, line.count)
 	}
+	if tabs := asList(d.config["tabs"]); len(tabs) > 0 {
+		c.Linef("- Tabs: %d", len(tabs))
+	}
 	c.NewLine()
 }
 
@@ -147,10 +150,10 @@ func (r *repeated) Set(value string) error { *r = append(*r, value); return nil 
 
 // configScreen is ptah:config.
 type configScreen struct {
-	columns, actions, filters, styles, joins, settings, permissions repeated
-	only, skip                                                      repeated
-	list, reset, force, dryRun, nonInteractive                      bool
-	importFile, exportFile, route                                   string
+	columns, actions, filters, styles, joins, tabs, settings, permissions repeated
+	only, skip                                                            repeated
+	list, reset, force, dryRun, nonInteractive                            bool
+	importFile, exportFile, route                                         string
 }
 
 func (*configScreen) Name() string { return "ptah:config" }
@@ -168,6 +171,7 @@ func (s *configScreen) Flags(flags *flag.FlagSet) {
 	flags.Var(&s.filters, "filter", "Add a filter: `field:type[:key=value]`")
 	flags.Var(&s.styles, "style", "Add a row style: `field:condition:value:css`")
 	flags.Var(&s.joins, "join", "Add a JOIN: `type:table:first=second[:select=column:alias]`")
+	flags.Var(&s.tabs, "tab", "Add or replace a tab over the listing: `key:label=Label:color=danger:where=field = value;other IN a,b`")
 	flags.Var(&s.settings, "set", "Change a setting: `key=value`")
 	flags.Var(&s.permissions, "permission", "Change a permission: `action=ability`")
 	flags.BoolVar(&s.list, "list", false, "Show the config")
@@ -229,7 +233,7 @@ func (s *configScreen) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	draft := &configDraft{config: config}
-	options := slices.Concat(s.columns, s.actions, s.filters, s.styles, s.joins, s.settings, s.permissions)
+	options := slices.Concat(s.columns, s.actions, s.filters, s.styles, s.joins, s.tabs, s.settings, s.permissions)
 	if s.nonInteractive || len(options) > 0 {
 		c.Infof("Changing the config of %s...", table)
 		if err := s.apply(c, draft, sections); err != nil {
@@ -379,6 +383,20 @@ func (s *configScreen) apply(c *console.Console, draft *configDraft, sections []
 			draft.add("joins", join)
 		}
 		return err
+	})
+	// The same key again replaces the tab.
+	each("tabs", s.tabs, func(option string) error {
+		tab := parseTab(option)
+		if problem := tabProblem(tab); problem != "" {
+			return fmt.Errorf("--tab %q: %s", option, problem)
+		}
+		tabs := asList(draft.config["tabs"])
+		if i := slices.IndexFunc(tabs, func(t any) bool { return textAt(t, "key") == tab["key"] }); i >= 0 {
+			tabs[i] = tab
+		} else {
+			draft.config["tabs"] = append(tabs, tab)
+		}
+		return nil
 	})
 	each("general", s.settings, func(option string) error {
 		name, text, _ := strings.Cut(option, "=")

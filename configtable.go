@@ -135,6 +135,15 @@ func showConfigTables(c *console.Console, config map[string]any, table string) {
 		return []string{strings.ToUpper(text("left", j["type"])), text("", j["table"]), text("", j["first"]) + " = " + text("", j["second"]), selected, yes(false, j["distinct"])}
 	}))
 
+	if text := tabsText(config["tabs"]); text != "" {
+		lines := strings.Split(text, "\n")
+		var rows [][]string
+		for _, line := range lines {
+			rows = append(rows, []string{line})
+		}
+		section("TABS", []string{"Tab"}, rows)
+	}
+
 	var gates [][]string
 	for _, g := range []struct{ title, action, oldGate, button, oldButton string }{
 		{"Create", "create", "gateCreate", "showCreateButton", "btnNewVisible"}, {"Edit", "edit", "gateEdit", "showEditButton", "btnEditVisible"},

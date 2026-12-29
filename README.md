@@ -197,6 +197,9 @@ every key of the config. What Go resolves in another way:
 - **Relations.** There are no Eloquent models to read. `colsRelacao: "customer"` finds the table by
   the convention of Laravel (`customer_id` belongs to `customers`), or by the `relations` key of the
   config: `"relations": {"customer": {"table": "clients", "foreignKey": "client_id"}}`.
+- **Tabs with a count.** `"tabs": [{"key": "late", "label": "Late", "color": "danger", "filters": [{"field":
+  "due", "operator": "<", "value": "{today}"}]}]` puts tabs over the listing: "All 40, Late 3". From the
+  command line: `--tab="late:label=Late:color=danger:where=due < {today};status IN open,partial"`.
 - **Link to the related record.** `"colsRelacaoLink": "clients"` turns the text of a relation into a
   link to `/clients?f[id]=<key>`. It stays plain text for a person who may not read that screen.
 - **Classes.** A name that is a class in PHP is a name registered in Go, with the methods above.

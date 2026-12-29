@@ -27,7 +27,7 @@ func (e *engine) schema() object {
 		bulk = append(bulk, object{"action": name, "label": firstFilled(textAt(action, "label"), name), "icon": icon, "confirm": action["confirm"]})
 	}
 	exporting := e.exportEnabled()
-	return object{
+	out := object{
 		"title": e.cfg.title, "titleSingular": e.cfg.titleSingular, "key": "id", "columns": columns,
 		"form": e.app.formFields(e.cfg), "filters": filters,
 		"permissions": object{
@@ -40,6 +40,10 @@ func (e *engine) schema() object {
 		"defaults":    object{"sort": e.sort, "direction": e.direction, "per_page": e.pageSize()},
 		"preferences": e.preferences(), "features": e.features(), "broadcast": e.listener(),
 	}
+	if tabs := e.tabSchema(); tabs != nil {
+		out["tabs"] = tabs
+	}
+	return out
 }
 
 func orNil(text string) any {

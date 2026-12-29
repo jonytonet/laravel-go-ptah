@@ -150,6 +150,9 @@ func checkConfig(config map[string]any, hasTable func(name string) (bool, error)
 	if problem, err := checkJoinList(itemsOf(config["joins"]), hasTable); problem != nil || err != nil {
 		return problem, err
 	}
+	if problem := checkTabs(config["tabs"]); problem != nil {
+		return problem, nil
+	}
 	if general := asMap(config["general"]); general != nil {
 		if problem := checkGeneral(general); problem != nil {
 			return problem, nil

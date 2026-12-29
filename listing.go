@@ -78,14 +78,22 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 			"link": e.cfg.rowLink(row), "trashed": row["deleted_at"] != nil,
 		})
 	}
-	return object{
+	counts, err := e.tabCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := object{
 		"data": data,
 		"meta": object{
 			"page": e.page, "per_page": e.pageSize(), "total": total, "last_page": lastPage,
 			"sort": e.sort, "direction": e.direction, "search": e.search, "trashed": e.trashed,
 		},
 		"state": e.state(), "totals": totals, "breaks": e.breaks(rows, breakColumn, shown), "messages": append([]any{}, e.messages...),
-	}, nil
+	}
+	if counts != nil {
+		out["tabCounts"] = counts
+	}
+	return out, nil
 }
 
 func (e *engine) pageRows(ctx context.Context) (rows []Record, total, lastPage int64, err error) {

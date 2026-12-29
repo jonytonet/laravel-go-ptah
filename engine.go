@@ -60,8 +60,11 @@ type engine struct {
 	quickDate       string
 	quickDateColumn string
 	trashed         bool
-	advanced        []any
-	linkFilters     map[string]any
+	// tab is the key of the active tab, empty for all of them.
+	tab         string
+	tabs        []listingTab
+	advanced    []any
+	linkFilters map[string]any
 
 	// The preferences.
 	columns     map[string]any
@@ -267,6 +270,9 @@ func (e *engine) start(ctx context.Context, restore bool) error {
 	if err := e.checkJoins(ctx); err != nil {
 		return err
 	}
+	if err := e.readTabs(ctx); err != nil {
+		return err
+	}
 	if !restore {
 		e.clearState()
 	}
@@ -334,6 +340,9 @@ func (e *engine) apply(ctx context.Context, input map[string]any) error {
 	}
 	if v, ok := input["quick_date"].(string); ok {
 		e.quickDate, e.page = v, 1
+	}
+	if v, ok := input["tab"].(string); ok && v != e.tab {
+		e.selectTab(v)
 	}
 	if truthyFilter(input["trashed"]) && !e.trashed && e.cfg.allows("restore") {
 		e.trashed, e.page = true, 1
@@ -438,11 +447,15 @@ func (e *engine) state() object {
 			"field": textAt(row, "field"), "operator": textOr(asMap(row), "operator", "="), "value": textAt(row, "value"), "logic": logic,
 		})
 	}
-	return object{
+	out := object{
 		"page": e.page, "per_page": e.pageSize(), "sort": e.sort, "direction": e.direction, "search": e.search,
 		"filters": filled(e.filters), "operators": e.inOrder(e.operators), "date_ranges": filled(e.dateRanges), "date_operators": e.dateOperators,
 		"quick_date": e.quickDate, "trashed": e.trashed, "advanced": advanced, "f": e.linkFilters,
 	}
+	if len(e.tabs) > 0 {
+		out["tab"] = e.tab
+	}
+	return out
 }
 
 func (e *engine) pageSize() int64 { return min(max(e.perPage, 1), maxPerPage) }

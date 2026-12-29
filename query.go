@@ -128,9 +128,8 @@ func (e *engine) reach() []fragment {
 	return out
 }
 
-// listingQuery has everything the person filtered, without order or page. The
-// listing, its totals, and "select all" share it.
-func (e *engine) listingQuery(ctx context.Context) (query, error) {
+// filteredQuery is listingQuery without the active tab.
+func (e *engine) filteredQuery(ctx context.Context) (query, error) {
 	q := query{columns: []string{quote(e.cfg.table) + ".*"}, from: quote(e.cfg.table), where: e.reach(), distinct: e.distinct}
 	for _, j := range e.joins {
 		kind := "left join "
