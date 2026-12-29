@@ -160,6 +160,59 @@ func TestHealth(t *testing.T) {
 		t.Errorf("notices: %q", got)
 	}
 
+	// The panel: the card of each check, in order, and its last 24 hours.
+	if _, body = get(t, client, 1, "/ptah/api/panels/ptah-health"); !strings.Contains(body, `"title":"Everything is working"`) || strings.Count(body, `"key"`) != 10 {
+		t.Errorf("the panel: %s", body)
+	}
+	if first, last := strings.Index(body, `"database"`), strings.Index(body, `"schedule"`); first < 0 || last < first || !strings.Contains(body, "with a problem") {
+		t.Errorf("the cards and the history: %s", body)
+	}
+	remembered := func() string {
+		// The runs may fall in two periods.
+		lines, err := db.Table(historyTable).WhereEq("name", "erp").Get[past](client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum past
+		for _, l := range lines {
+			sum.Runs, sum.Problems = sum.Runs+l.Runs, sum.Problems+l.Problems
+		}
+		return fmt.Sprint(sum.Runs, sum.Problems)
+	}
+	if got := remembered(); got != "6 3" {
+		t.Errorf("the history: %s", got)
+	}
+	erp = errors.New("connection refused")
+	r := client.ActingAs(&user{ID: 1}).WithHeader("Accept", "application/json").PostJSON("/ptah/api/panels/ptah-health/run", nil)
+	if r.Status != 200 || !strings.Contains(r.Body, `"title":"1 problem"`) || !strings.Contains(r.Body, `"value":"Problem"`) || remembered() != "7 4" {
+		t.Errorf("a run of the panel: %d %s", r.Status, r.Body)
+	}
+	erp = nil
+	if _, err = runCommand(t, client, p, false); err != nil {
+		t.Error(err)
+	}
+	for _, status := range []int{
+		client.ActingAs(&user{ID: 2}).PostJSON("/ptah/api/panels/ptah-health/run", nil).Status,
+		client.ActingAs(&user{ID: 2}).WithHeader("Accept", "application/json").Get("/ptah/api/panels/ptah-health").Status,
+	} {
+		if status != 403 {
+			t.Errorf("a clerk and the panel: %d", status)
+		}
+	}
+	if status, _ = get(t, client, 1, "/ptah/api/panels/ptah-other"); status != 404 {
+		t.Errorf("a panel that does not exist: %d", status)
+	}
+	// What is older than the screen shows goes away with the next run.
+	if err := db.Table(historyTable).Insert(client.Context(), db.Values{"name": "database", "started_at": time.Now().UTC().Add(-26 * time.Hour), "runs": 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = runCommand(t, client, p, true); err != nil {
+		t.Error(err)
+	}
+	if n, err := db.Table(historyTable).WhereLt("started_at", time.Now().UTC().Add(-25*time.Hour)).Count(client.Context()); err != nil || n != 0 {
+		t.Errorf("old history: %d %v", n, err)
+	}
+
 	// The schedule stops: the screen says so when it opens, once.
 	old := time.Now().UTC().Add(-11 * time.Minute)
 	if _, err := db.Table(checksTable).WhereEq("name", "schedule").Update(client.Context(), db.Values{"checked_at": old}); err != nil {
@@ -173,7 +226,7 @@ func TestHealth(t *testing.T) {
 	if out, err = runCommand(t, client, p, false); err == nil || !strings.Contains(out, "Schedule: It has not run") {
 		t.Errorf("the command does not bring the schedule back: %v\n%s", err, out)
 	}
-	if got := notices(t, client); !strings.HasSuffix(got, "|Schedule: there is a problem") || strings.Count(got, "|") != 2 {
+	if got := notices(t, client); !strings.HasSuffix(got, "|Schedule: there is a problem") || strings.Count(got, "|") != 4 {
 		t.Errorf("notices: %q", got)
 	}
 
@@ -209,8 +262,8 @@ func TestQueueAndWebhooks(t *testing.T) {
 		}
 	}
 	job(now) // delayed: sent an hour ago, for now
-	if text, err := p.queue(ctx); err != nil || text != "No job is late." {
-		t.Errorf("a delayed job: %q %v", text, err)
+	if text, err := p.queue(ctx); err != nil || text != (answer{"0", "No job is late."}) {
+		t.Errorf("a delayed job: %v %v", text, err)
 	}
 	job(now.Add(-11 * time.Minute))
 	fail := func(id string, at time.Time) {
@@ -235,11 +288,11 @@ func TestDebugAndDatabaseDown(t *testing.T) {
 		t.Errorf("debug in production: %v", err)
 	}
 	// What is unexpected goes to the log, not to the screen.
-	r := p.look(client.Context(), check{"x", "X", func(context.Context) (string, error) { return "", errors.New("password=secret") }}, true)
+	r := p.look(client.Context(), check{"x", "X", "", func(context.Context) (answer, error) { return answer{}, errors.New("password=secret") }}, true)
 	if !r.problem || strings.Contains(r.message, "secret") {
 		t.Errorf("an unexpected error: %+v", r)
 	}
-	if r = p.look(client.Context(), check{"x", "X", func(context.Context) (string, error) { panic("boom") }}, false); !r.problem || r.message != "panic: boom" {
+	if r = p.look(client.Context(), check{"x", "X", "", func(context.Context) (answer, error) { panic("boom") }}, false); !r.problem || r.message != "panic: boom" {
 		t.Errorf("a panic: %+v", r)
 	}
 }
@@ -252,18 +305,27 @@ func TestTexts(t *testing.T) {
 		wrong       bool
 	}{{50 << 30, 100 << 30, "50 GB free, 50% of the disk.", false}, {9 << 30, 100 << 30, "9 GB free, 9% of the disk.", true}, {10 << 30, 100 << 30, "10 GB free, 10% of the disk.", false}} {
 		text, err := p.room(c.free, c.total)
-		if (err != nil) != c.wrong || text+textOf(err) != c.want {
-			t.Errorf("%d of %d: %q %v", c.free, c.total, text, err)
+		if (err != nil) != c.wrong || text.text+textOf(err) != c.want {
+			t.Errorf("%d of %d: %v %v", c.free, c.total, text, err)
 		}
 	}
-	if text, err := p.expires(now.Add(15*24*time.Hour+time.Minute), now); err != nil || text != "It expires in 15 days." {
-		t.Errorf("15 days: %q %v", text, err)
+	if text, err := p.expires(now.Add(15*24*time.Hour+time.Minute), now); err != nil || text != (answer{"15 days", "It expires in 15 days."}) {
+		t.Errorf("15 days: %v %v", text, err)
 	}
 	if _, err := p.expires(now.Add(15*24*time.Hour-time.Minute), now); textOf(err) != "It expires in 14 days." {
 		t.Errorf("14 days: %v", err)
 	}
 	if _, err := p.pending([]string{"a", "b", "c", "d"}); textOf(err) != "4 to run: a, b, c..." {
 		t.Errorf("pending: %v", err)
+	}
+	for want, runs := range map[string][2]int{"success 1 check": {1, 0}, "warn 6 checks, 2 with a problem": {6, 2}, "danger 6 checks, 6 with a problem": {6, 6}} {
+		if tone, text := p.period(runs[0], runs[1]); tone+" "+text != want {
+			t.Errorf("a period: %s %s, want %s", tone, text, want)
+		}
+	}
+	bars := p.history("x", []past{{Name: "y", StartedAt: now.UTC().Truncate(period), Runs: 1}}, now.UTC())
+	if len(bars) != marks || bars[marks-1].Tone != ptah.ToneNone || now.Sub(bars[0].From) < 24*time.Hour || now.Before(bars[marks-1].From) || !now.Before(bars[marks-1].To) {
+		t.Errorf("the bars: %+v", bars)
 	}
 	if free, total, err := space(t.TempDir()); err != nil || free == 0 || total < free {
 		t.Errorf("the disk: %d %d %v", free, total, err)

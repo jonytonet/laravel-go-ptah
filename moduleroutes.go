@@ -63,6 +63,10 @@ func (p *Ptah) moduleRoutes(route *routing.Router) {
 	route.Get(globalSearchPath, p.showGlobalSearch)
 	route.Put(personalMenuPath, p.updatePersonalMenu)
 	route.Get("/ptah/api/dashboard", p.showDashboard)
+	if p.hasPanels() {
+		route.Get("/ptah/api/panels/{screen}", p.showPanel)
+		route.Post("/ptah/api/panels/{screen}/run", p.runPanel)
+	}
 	route.Get("/ptah/api/notifications", p.showNotifications)
 	route.Post("/ptah/api/notifications/read-all", p.readNotifications)
 	route.Post("/ptah/api/notifications/{id}/open", p.openNotification)

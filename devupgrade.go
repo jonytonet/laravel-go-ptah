@@ -21,7 +21,7 @@ const (
 	uiPackage  = "@ptah-ui/kit"
 	// uiVersion is the first release of the kit that knows everything the API of
 	// this version answers.
-	uiVersion = "0.5.0"
+	uiVersion = "0.6.0"
 	maxListed = 15
 )
 
@@ -124,6 +124,10 @@ func (p *Ptah) upgradeFindings(ctx context.Context, root string) ([]upgradeFindi
 			"compare each with the template of the package (ptah:install leaves edited files alone), and apply your edit to the new version")
 	}
 
+	if p.hasPanels() && !panelPage(root) {
+		add("panel_page", "warn", "a plugin has a panel, and the page that draws it (resources/js/pages/Ptah/Panel) is missing", "laravel ptah:install, then npm run build")
+	}
+
 	tables := newCatalog("", nil)
 	if exists, err := tables.hasTable(ctx, "user_preferences"); err != nil {
 		return nil, err
@@ -204,6 +208,21 @@ func uiFound(project, installed string) string {
 	}
 	kit, _ := decodeJSON([]byte(installed))
 	return plainVersion.FindString(firstFilled(textAt(kit, "version"), asked))
+}
+
+// panelPage reports whether the project has the page of the panels. A project
+// without the page of the screens has a front end of its own.
+func panelPage(root string) bool {
+	for _, extension := range []string{".tsx", ".vue"} {
+		pages := filepath.Join(root, "resources", "js", "pages", "Ptah")
+		if _, screens := readText(filepath.Join(pages, "Crud"+extension)); !screens {
+			continue
+		}
+		if _, exists := readText(filepath.Join(pages, "Panel"+extension)); !exists {
+			return false
+		}
+	}
+	return true
 }
 
 // editedPages are the published files that are not the templates of this

@@ -24,8 +24,11 @@ API; a patch release only fixes.
   with five attempts and two screens for a MASTER: Webhooks and Deliveries. The delivery is stored with the record, so a
   stopped queue loses nothing.
 - **`plugins/health`**: checks of the database, queue, schedule, disk, files, cache, migrations, debug mode,
-  certificate, and webhooks, every five minutes. A screen and a card for a MASTER, a notification when a check goes wrong
+  certificate, and webhooks, every five minutes. A screen with 24 hours of history and a card for a MASTER, a notification when a check goes wrong
   and when it is back, and the command `ptah:health`, which exits with 1 when there is a problem. An application adds its own checks.
+- **Panels.** `Screen.Panel` shows cards in place of the listing, with a value, a text, and a history in bars, and a button that
+  runs something. Needs `@ptah-ui/kit` 0.6.0 and the page `Ptah/Panel`: run `laravel ptah:install`, which writes only
+  the pages that are missing or that nobody edited. `ptah:upgrade-check` says when the page is missing.
 - `Widget.Stat`, a stat whose number and color come from a function, and `Widget.Gate`, who sees it.
 - For plugins: `Screen.DefaultConfig`, the config of a screen while nobody saved one; `CanManageStructure`, `NotifyMasters`,
   `PendingMigrations`, and `ScreenKeys`.

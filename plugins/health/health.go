@@ -3,8 +3,8 @@
 //
 //	ptah.New().Plugins(health.New())
 //
-// It adds, for a MASTER, a screen with a line for each check and a card on the
-// dashboard with how many have a problem. The schedule runs the checks every
+// It adds, for a MASTER, a screen with a card for each check and its last 24
+// hours, and a card on the dashboard with how many have a problem. The schedule runs the checks every
 // five minutes, and the MASTERs are notified once when one goes wrong and once
 // when it is back.
 //
@@ -36,8 +36,9 @@ import (
 )
 
 const (
-	checksTable = "ptah_health_checks"
-	messageSize = 500
+	checksTable  = "ptah_health_checks"
+	historyTable = "ptah_health_history"
+	messageSize  = 500
 	// late is for how long the schedule may be silent, and a job may wait.
 	late = 10 * time.Minute
 )
@@ -52,9 +53,13 @@ type Plugin struct {
 
 // check is a thing to look at. Its error is the problem.
 type check struct {
-	name, label string
-	run         func(ctx context.Context) (string, error)
+	name, label, icon string
+	run               func(ctx context.Context) (answer, error)
 }
+
+// answer is what a check found: a value for the card, which may be empty, and a
+// text that explains it.
+type answer struct{ value, text string }
 
 // Option changes a [Plugin].
 type Option func(p *Plugin)
@@ -74,7 +79,10 @@ func Check(name, label string, run func(ctx context.Context) (string, error)) Op
 		if !checkName.MatchString(name) || label == "" || run == nil {
 			p.err = errors.Join(p.err, fmt.Errorf("health: the check %q needs a name in lower case, a label, and a function", name))
 		}
-		p.checks = append(p.checks, check{name, label, run})
+		p.checks = append(p.checks, check{name, label, "bx bx-plug", func(ctx context.Context) (answer, error) {
+			text, err := run(ctx)
+			return answer{text: text}, err
+		}})
 	}
 }
 
@@ -132,7 +140,8 @@ func (p *Plugin) Register(r *ptah.Registry) error {
 		s.Command("ptah:health", "--scheduled").EveryFiveMinutes()
 	})
 	r.Screens(ptah.NewScreen("ptah-health", checksTable).Page("/ptah-health").Label(p.title()).Icon("bx bx-pulse").
-		Gate(administrators{p}).DefaultConfig(p.config()))
+		Gate(administrators{p}).DefaultConfig(p.config()).
+		Panel(ptah.Panel{Show: p.panel, Action: p.say("Check now", "Verificar agora"), Run: func(ctx context.Context) error { return p.store(ctx, p.all(ctx)) }}))
 	r.Widgets(ptah.Widget{
 		Label: p.say("Health: problems", "Saúde: problemas"), Link: "/ptah-health", Cache: -1, Gate: administrators{p}, Stat: p.problems,
 	})
@@ -154,6 +163,20 @@ func (a administrators) Allows(r *web.Request, screen string, action ptah.Action
 }
 
 var migration = db.Migration{Name: "2026_12_29_110000_create_ptah_health_checks_table", Run: func(ctx context.Context) error {
+	if exists, err := schema.HasTable(ctx, historyTable); err != nil {
+		return err
+	} else if !exists {
+		if err := schema.Create(ctx, historyTable, func(table *schema.Blueprint) {
+			table.ID()
+			table.String("name").Length(60)
+			table.Timestamp("started_at").Index()
+			table.Integer("runs").Default(0)
+			table.Integer("problems").Default(0)
+			table.Unique("name", "started_at")
+		}); err != nil {
+			return err
+		}
+	}
 	if exists, err := schema.HasTable(ctx, checksTable); exists || err != nil {
 		return err
 	}
@@ -162,6 +185,7 @@ var migration = db.Migration{Name: "2026_12_29_110000_create_ptah_health_checks_
 		table.String("name").Length(60).Unique()
 		table.String("label").Length(120)
 		table.String("status").Length(20)
+		table.String("value").Length(40).Default("")
 		table.Text("message").Nullable()
 		table.Timestamp("checked_at").Nullable()
 		table.Timestamp("changed_at").Nullable()
@@ -201,8 +225,8 @@ func (row) TableName() string { return checksTable }
 
 // result is the answer of a check.
 type result struct {
-	name, label, message string
-	problem              bool
+	name, label, value, message string
+	problem                     bool
 }
 
 func (r result) status() string {
@@ -240,8 +264,8 @@ func (p *Plugin) look(ctx context.Context, c check, own bool) (out result) {
 		}
 		out.message = clip(out.message)
 	}()
-	message, err := c.run(ctx)
-	if out.message = message; err != nil {
+	found, err := c.run(ctx)
+	if out.value, out.message = found.value, found.text; err != nil {
 		wrong(err)
 	}
 	return out
@@ -299,7 +323,7 @@ func (p *Plugin) silent(ctx context.Context) error {
 	if err != nil || changed == 0 {
 		return err
 	}
-	p.tell(ctx, result{"schedule", p.scheduleLabel(), message, true})
+	p.tell(ctx, result{name: "schedule", label: p.scheduleLabel(), message: message, problem: true})
 	return nil
 }
 
@@ -328,11 +352,11 @@ func (p *Plugin) store(ctx context.Context, results []result) error {
 		if r.name != "schedule" {
 			names = append(names, r.name)
 		}
-		values := db.Values{"label": r.label, "message": r.message, "checked_at": now}
+		values := db.Values{"label": r.label, "value": r.value, "message": r.message, "checked_at": now}
 		i := slices.IndexFunc(stored, func(s row) bool { return s.Name == r.name })
 		if i < 0 {
 			added, err := db.Table(checksTable).InsertOrIgnore(ctx, db.Values{
-				"name": r.name, "label": r.label, "status": r.status(), "message": r.message, "checked_at": now, "changed_at": now,
+				"name": r.name, "label": r.label, "status": r.status(), "value": r.value, "message": r.message, "checked_at": now, "changed_at": now,
 			})
 			if err != nil {
 				return err
@@ -354,6 +378,9 @@ func (p *Plugin) store(ctx context.Context, results []result) error {
 		if changed > 0 && (r.problem || stored[i].CheckedAt != nil) {
 			p.tell(ctx, r)
 		}
+	}
+	if err := p.remember(ctx, results); err != nil {
+		return err
 	}
 	// The checks that are gone.
 	for _, s := range stored {
@@ -433,5 +460,5 @@ func (p *Plugin) aliveNow(ctx context.Context) (result, error) {
 		return result{}, err
 	}
 	status, err := db.Table(checksTable).WhereEq("name", "schedule").Pluck[string](ctx, "status")
-	return result{"schedule", p.scheduleLabel(), message[0], len(status) == 0 || status[0] != "ok"}, err
+	return result{name: "schedule", label: p.scheduleLabel(), message: message[0], problem: len(status) == 0 || status[0] != "ok"}, err
 }

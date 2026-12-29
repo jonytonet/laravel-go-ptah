@@ -16,6 +16,7 @@ type Screen struct {
 	page        string
 	label, icon string
 	component   string
+	panel       *Panel
 	// configRoute is nil until ConfigRoute is called: an empty route is the
 	// global config, which is not the same as the default.
 	configRoute         *string
