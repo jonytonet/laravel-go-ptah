@@ -68,7 +68,9 @@ func TestRules(t *testing.T) {
 		{"after:2026-01-01", "02/01/2026", "2026-01-01"}, {"before:2026-01-01", "2025-12-31T10:00", "x"}, {"confirmed:other", "same", "different"},
 		{"dateFormat:d/m/Y", "29/02/2024", "29/02/2026"}, {"email", "a@b.co", "a@b"}, {"url", "https://a.b", "a.b"}, {"integer", "-12", "1.5"}, {"numeric", "1.234,5", "abc"},
 		{"alpha", "ação", "a1"}, {"alphaNum", "ação1", "a-1"}, {"ncm", "1234.56.78", "1234567"}, {"phone", "(11) 98888-7777", "123"},
-		{"cpf", "529.982.247-25", "529.982.247-24"}, {"cnpj", "11.444.777/0001-61", "11.444.777/0001-60"}, {"nobodyKnows", "x", ""},
+		{"cpf", "529.982.247-25", "529.982.247-24"}, {"cnpj", "11.444.777/0001-61", "11.444.777/0001-60"},
+		{"cnpj", "12.ABC.345/01DE-35", "12.ABC.345/01DE-36"}, {"cnpj", "12abc34501de35", "12ABC34501DEA5"}, {"cnpj", "11444777000161", "00000000000000"},
+		{"nobodyKnows", "x", ""},
 	} {
 		data := map[string]any{"other": "same"}
 		if message := p.ruleError(context.Background(), x.rule, x.good, "F", data); message != "" {

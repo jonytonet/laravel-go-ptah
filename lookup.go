@@ -42,8 +42,8 @@ func labelMask(value, name string) string {
 	digits := keep(value, isDigit)
 	pattern := ""
 	switch {
-	case name == "cnpj" && len(digits) == 14:
-		pattern = "00.000.000/0000-00"
+	case name == "cnpj" && bareCNPJ(value) != "":
+		digits, pattern = bareCNPJ(value), "**.***.***/****-00"
 	case name == "cpf" && len(digits) == 11:
 		pattern = "000.000.000-00"
 	case name == "phone" && len(digits) == 11:

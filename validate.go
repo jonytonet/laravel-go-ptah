@@ -137,7 +137,7 @@ func (p *Ptah) ruleError(ctx context.Context, rule, text, label string, data map
 	case "cpf":
 		return fail(!isCPF(digits), "validation_invalid")
 	case "cnpj":
-		return fail(!isCNPJ(digits), "validation_invalid")
+		return fail(!isCNPJ(text), "validation_invalid")
 	}
 	return ""
 }
@@ -273,10 +273,24 @@ func isCPF(digits string) bool {
 	return true
 }
 
-func isCNPJ(digits string) bool {
-	if len(digits) != 14 || sameDigits(digits) {
+var cnpjShape = regexp.MustCompile(`^[0-9A-Z]{12}[0-9]{2}$`)
+
+// bareCNPJ is a CNPJ without its punctuation, or "" when it does not have the
+// shape of one. Since July 2026 the first twelve positions may be letters.
+func bareCNPJ(text string) string {
+	bare := strings.ToUpper(keep(text, func(c rune) bool { return c < 128 && (unicode.IsLetter(c) || isDigit(c)) }))
+	if !cnpjShape.MatchString(bare) {
+		return ""
+	}
+	return bare
+}
+
+func isCNPJ(text string) bool {
+	digits := bareCNPJ(text)
+	if digits == "" || sameDigits(digits) {
 		return false
 	}
+	// A letter counts as its ASCII code less 48, so that "0" to "9" keep their value.
 	weights := []int{6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2}
 	for n := 12; n <= 13; n++ {
 		sum := 0
