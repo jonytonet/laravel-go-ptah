@@ -8,6 +8,21 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+### Added
+
+- **A relation links to its record.** With `colsRelacaoLink` (`relation_link=` in `ptah:config`, and a
+  field in the visual editor), the text of a relation column opens the related screen filtered by that
+  record (`/clients?f[id]=42`). It stays plain text for a person who may not read that screen, and in
+  Excel, PDF, and print.
+- **`ptah:forge --service`.** Writes `services/<entity>.go` with the rules of the entity: list, find,
+  create, update, and delete. The API of `--api` goes through it, and so can jobs, commands, and other
+  handlers. A blueprint takes `"service": true`. Without the option, the output does not change.
+
+### Changed
+
+- `?f[id]=` filters every screen, even when the config has no `id` column. A denied column still never
+  filters.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

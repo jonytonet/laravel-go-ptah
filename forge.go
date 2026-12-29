@@ -20,8 +20,8 @@ func generatorCommands() []laravel.Command {
 
 // forgeCommand writes everything a new screen needs.
 type forgeCommand struct {
-	fields, table                                    string
-	noSoftDeletes, force, db, api, factory, hideMenu bool
+	fields, table                                             string
+	noSoftDeletes, force, db, api, service, factory, hideMenu bool
 }
 
 func (*forgeCommand) Name() string        { return "ptah:forge" }
@@ -38,6 +38,7 @@ func (f *forgeCommand) Flags(flags *flag.FlagSet) {
 	flags.BoolVar(&f.force, "force", false, "Replace the files and the config that exist")
 	flags.BoolVar(&f.db, "db", false, "Read the columns of a table that exists, instead of --fields")
 	flags.BoolVar(&f.api, "api", false, "Also write a JSON API and its OpenAPI document")
+	flags.BoolVar(&f.service, "service", false, "Also write a service with the rules of the entity; the JSON API uses it")
 	flags.BoolVar(&f.factory, "factory", false, "Also write a factory and a seeder")
 	flags.BoolVar(&f.hideMenu, "no-menu", false, "Leave the screen out of the menu")
 }
@@ -49,6 +50,8 @@ type forged struct {
 	fields        []forgeField
 	// managed are the timestamps the table has.
 	managed []string
+	// service puts the reads and writes of the API in a file of their own.
+	service bool
 }
 
 func (f *forged) softDeletes() bool { return slices.Contains(f.managed, "deleted_at") }
@@ -62,7 +65,7 @@ func (f *forgeCommand) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	out := &forged{project: p, entity: entity, table: firstFilled(f.table, plural(snake(entity)))}
+	out := &forged{project: p, entity: entity, service: f.service, table: firstFilled(f.table, plural(snake(entity)))}
 	if !forgeColumn.MatchString(out.table) {
 		return console.Usagef("the table %q is not valid", out.table)
 	}
@@ -93,6 +96,9 @@ func (f *forgeCommand) Run(ctx context.Context, c *console.Console) error {
 	steps = append(steps, out.model)
 	if f.factory {
 		steps = append(steps, out.factory, out.seeder)
+	}
+	if f.service {
+		steps = append(steps, out.serviceLayer)
 	}
 	if f.api {
 		steps = append(steps, out.apiHandlers, out.apiRoutes, out.openAPI)
@@ -268,34 +274,7 @@ func (f *forged) apiPackage() string { return strings.ReplaceAll(f.table, "_", "
 
 func (f *forged) apiFile() string { return "handlers/" + f.apiPackage() + "/" + f.apiPackage() + ".go" }
 
-func (f *forged) apiHandlers() error {
-	var out strings.Builder
-	input := func(name string, update bool) {
-		var fields, rules strings.Builder
-		for i := range f.fields {
-			fields.WriteString(f.fields[i].inputLine(update) + "\n")
-			if line := f.fields[i].ruleLine(update); line != "" {
-				rules.WriteString(line + ",\n")
-			}
-		}
-		fmt.Fprintf(&out, "type %s struct {\n%s}\n\nfunc (f *%[1]s) Rules() validation.Rules {\nreturn validation.For(f,\n%[3]s)\n}\n\n", name, fields.String(), rules.String())
-	}
-	input("Store"+f.entity, false)
-	input("Update"+f.entity, true)
-
-	var values, changes strings.Builder
-	for i := range f.fields {
-		values.WriteString(f.fields[i].createdLine() + ",\n")
-		fmt.Fprintf(&changes, "%q: form.%s,\n", f.fields[i].name, f.fields[i].goName())
-	}
-	live, trashed, remove := "", "", "model.Delete(r, &item)"
-	if f.softDeletes() {
-		live = `WhereNull("deleted_at").`
-		trashed = "if err == nil && item.DeletedAt != nil {\nerr = web.Errorf(http.StatusNotFound, \"Not Found\")\n}\n"
-		remove = `model.Update(r, &item, db.Values{"deleted_at": date.Now(r)})`
-	}
-	out.WriteString(strings.NewReplacer("ENTITY", f.entity, "LIVE.", live, "TRASHED\n", trashed, "REMOVE", remove, "VALUES\n", values.String(), "CHANGES\n", changes.String()).Replace(
-		`func Index(r *web.Request) *web.Response {
+const apiTemplate = `func Index(r *web.Request) *web.Response {
 	page, err := model.Query[models.ENTITY]().LIVE.OrderBy("id").Paginate(r, r.Page(25))
 	if err != nil {
 		return web.Fail(err)
@@ -366,7 +345,83 @@ TRASHED
 
 	return item, err
 }
-`))
+`
+
+const serviceTemplate = `// ENTITYService has the rules of TABLE. The JSON API goes through it, and so
+// can jobs, commands, and other handlers. Its zero value is ready to use.
+type ENTITYService struct{}
+
+// List returns a page of TABLE, by ID.
+func (ENTITYService) List(ctx context.Context, page pagination.Page) (*pagination.Paginator[models.ENTITY], error) {
+	return model.Query[models.ENTITY]().LIVE.OrderBy("id").Paginate(ctx, page)
+}
+
+// Find returns a record, or an error that answers with 404.
+func (ENTITYService) Find(ctx context.Context, id any) (models.ENTITY, error) {
+	return model.Query[models.ENTITY]().LIVE.Find(ctx, id)
+}
+
+func (ENTITYService) Create(ctx context.Context, item *models.ENTITY) error {
+	return model.Create(ctx, item)
+}
+
+// Update changes only the columns in changes.
+func (ENTITYService) Update(ctx context.Context, item *models.ENTITY, changes db.Values) error {
+	return model.Update(ctx, item, changes)
+}
+
+DELETES
+func (ENTITYService) Delete(ctx context.Context, item *models.ENTITY) error {
+	return REMOVE
+}
+`
+
+func (f *forged) serviceFile() string { return "services/" + snake(f.entity) + ".go" }
+
+func (f *forged) serviceLayer() error {
+	live, deletes, remove := "", "// Delete deletes the record.", "model.Delete(ctx, item)"
+	if f.softDeletes() {
+		live, deletes, remove = `WhereNull("deleted_at").`, "// Delete moves the record to the trash.", `model.Update(ctx, item, db.Values{"deleted_at": date.Now(ctx)})`
+	}
+	return f.placeGo(f.serviceFile(), "package services",
+		strings.NewReplacer("ENTITY", f.entity, "TABLE", f.table, "LIVE.", live, "DELETES", deletes, "REMOVE", remove).Replace(serviceTemplate))
+}
+
+func (f *forged) apiHandlers() error {
+	var out strings.Builder
+	input := func(name string, update bool) {
+		var fields, rules strings.Builder
+		for i := range f.fields {
+			fields.WriteString(f.fields[i].inputLine(update) + "\n")
+			if line := f.fields[i].ruleLine(update); line != "" {
+				rules.WriteString(line + ",\n")
+			}
+		}
+		fmt.Fprintf(&out, "type %s struct {\n%s}\n\nfunc (f *%[1]s) Rules() validation.Rules {\nreturn validation.For(f,\n%[3]s)\n}\n\n", name, fields.String(), rules.String())
+	}
+	input("Store"+f.entity, false)
+	input("Update"+f.entity, true)
+
+	var values, changes strings.Builder
+	for i := range f.fields {
+		values.WriteString(f.fields[i].createdLine() + ",\n")
+		fmt.Fprintf(&changes, "%q: form.%s,\n", f.fields[i].name, f.fields[i].goName())
+	}
+	live, trashed, remove := "", "", "model.Delete(r, &item)"
+	if f.softDeletes() {
+		live = `WhereNull("deleted_at").`
+		trashed = "if err == nil && item.DeletedAt != nil {\nerr = web.Errorf(http.StatusNotFound, \"Not Found\")\n}\n"
+		remove = `model.Update(r, &item, db.Values{"deleted_at": date.Now(r)})`
+	}
+	parts := []string{"ENTITY", f.entity, "LIVE.", live, "TRASHED\n", trashed, "REMOVE", remove, "VALUES\n", values.String(), "CHANGES\n", changes.String()}
+	template := apiTemplate
+	if f.service {
+		template, _, _ = strings.Cut(template, "\nfunc find(")
+		template = "// The rules are in " + f.serviceFile() + ".\nvar service services.ENTITYService\n\n" + strings.NewReplacer(
+			`model.Query[models.ENTITY]().LIVE.OrderBy("id").Paginate(`, "service.List(", "find(r)", `service.Find(r, r.PathValue("id"))`,
+			"model.Create(", "service.Create(", "model.Update(", "service.Update(", "REMOVE", "service.Delete(r, &item)").Replace(template)
+	}
+	out.WriteString(strings.NewReplacer(parts...).Replace(template))
 	if slices.ContainsFunc(f.fields, func(field forgeField) bool { return field.isJSON() && field.pointer() }) {
 		out.WriteString(documentFunc)
 	}

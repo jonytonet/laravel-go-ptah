@@ -24,7 +24,7 @@ import (
 //
 //	{"module": "Catalog", "entities": {
 //		"Category": {"fields": "name:string(80)"},
-//		"Product": {"fields": ["name:string", "category_id:foreignId"], "api": true}}}
+//		"Product": {"fields": ["name:string", "category_id:foreignId"], "api": true, "service": true}}}
 type blueprintCommand struct{ dryRun, noMigrate, force bool }
 
 func (*blueprintCommand) Name() string        { return "ptah:blueprint" }
@@ -53,9 +53,9 @@ func (s *blueprintStep) isBuild() bool { return s.command == nil && s.module == 
 
 type blueprintEntity struct {
 	// key has the module, as in Catalog/Product.
-	key, name, table, fields        string
-	depends                         []string
-	api, factory, menu, softDeletes bool
+	key, name, table, fields                 string
+	depends                                  []string
+	api, service, factory, menu, softDeletes bool
 	// config are the options of ptah:config.
 	config []string
 }
@@ -104,7 +104,7 @@ func blueprintEntities(document []byte) ([]blueprintEntity, error) {
 		}
 		e := blueprintEntity{
 			key: key, name: key[strings.LastIndexByte(key, '/')+1:], fields: strings.Join(textsOf(given["fields"]), ","),
-			api: flag("api", false), factory: flag("factory", true), menu: flag("menu", true), softDeletes: flag("soft_deletes", true),
+			api: flag("api", false), service: flag("service", false), factory: flag("factory", true), menu: flag("menu", true), softDeletes: flag("soft_deletes", true),
 		}
 		if e.key == e.name && module != "" {
 			e.key = module + "/" + e.name
@@ -182,7 +182,7 @@ func blueprintSteps(document []byte, migrate bool) ([]blueprintStep, error) {
 		for _, option := range []struct {
 			on   bool
 			name string
-		}{{e.api, "--api"}, {e.factory, "--factory"}, {!e.menu, "--no-menu"}, {!e.softDeletes, "--no-soft-deletes"}} {
+		}{{e.api, "--api"}, {e.service, "--service"}, {e.factory, "--factory"}, {!e.menu, "--no-menu"}, {!e.softDeletes, "--no-soft-deletes"}} {
 			if option.on {
 				command = append(command, option.name)
 			}

@@ -199,6 +199,15 @@ func TestInstallAndForge(t *testing.T) {
 		t.Error("the second ptah:field changed files")
 	}
 
+	// With a service, the API goes through it, and ptah:field still finds its place.
+	w.run(`ptah:forge Coupon --fields="code:string(20)" --api --service`)
+	w.has("services/coupon.go", "type CouponService struct{}", `WhereNull("deleted_at").Find(ctx, id)`, `"go.laravel.com/pagination"`)
+	w.has("handlers/couponsapi/couponsapi.go", "var service services.CouponService", `service.Find(r, r.PathValue("id"))`, "service.Delete(r, &item)")
+	w.lacks("handlers/couponsapi/couponsapi.go", "model.", "func find(")
+	w.run("ptah:field Coupon add amount:integer")
+	w.has("handlers/couponsapi/couponsapi.go", "form.Amount,", `"amount":`)
+	w.lacks("handlers/productsapi/productsapi.go", "services")
+
 	// A table that exists, with a name that is not the one of the model.
 	w.run("ptah:forge Purchase --table orders --db").AssertErrorOutputContains("no migration")
 	w.has("models/purchase.go", `func (Purchase) TableName() string { return "orders" }`, "Due", "*date.Date", "DeletedAt")

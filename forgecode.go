@@ -324,13 +324,13 @@ func (p *project) importBlock(paths []string) string {
 // generatedImports are the packages generated code may use.
 var generatedImports = []string{
 	"context", "net/http", "time", "go.laravel.com/auth", "go.laravel.com/date", "go.laravel.com/db", "go.laravel.com/factory",
-	"go.laravel.com/model", "go.laravel.com/numeric", "go.laravel.com/schema", "go.laravel.com/validation",
+	"go.laravel.com/model", "go.laravel.com/numeric", "go.laravel.com/pagination", "go.laravel.com/schema", "go.laravel.com/validation",
 	"go.laravel.com/validation/rule", "go.laravel.com/web",
 }
 
 func (p *project) importsOf(code string) []string {
 	var out []string
-	for _, path := range append(slices.Clone(generatedImports), p.module+"/models", p.module+"/database/factories") {
+	for _, path := range append(slices.Clone(generatedImports), p.module+"/models", p.module+"/services", p.module+"/database/factories") {
 		if regexp.MustCompile(`(^|[^\w."])` + path[strings.LastIndexByte(path, '/')+1:] + `\.[A-Z]`).MatchString(code) {
 			out = append(out, path)
 		}

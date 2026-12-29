@@ -197,6 +197,8 @@ every key of the config. What Go resolves in another way:
 - **Relations.** There are no Eloquent models to read. `colsRelacao: "customer"` finds the table by
   the convention of Laravel (`customer_id` belongs to `customers`), or by the `relations` key of the
   config: `"relations": {"customer": {"table": "clients", "foreignKey": "client_id"}}`.
+- **Link to the related record.** `"colsRelacaoLink": "clients"` turns the text of a relation into a
+  link to `/clients?f[id]=<key>`. It stays plain text for a person who may not read that screen.
 - **Classes.** A name that is a class in PHP is a name registered in Go, with the methods above.
 - **`lifecycleHooks`** in the config do not run. Use `Hooks`.
 
@@ -209,7 +211,8 @@ laravel ptah:field Order add "notes:text:nullable"  # migration, model, and conf
 laravel ptah:blueprint shop.json                    # several entities, in the order of their keys
 ```
 
-`--api` also writes a JSON API with its OpenAPI document.
+`--api` also writes a JSON API with its OpenAPI document. `--service` writes `services/<entity>.go`, with
+the rules of the entity: the API goes through it, and so can jobs, commands, and other handlers.
 
 ## Modules
 
