@@ -86,13 +86,14 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 			value = label
 		}
 	}
-	// The list shows the text of a formatted one, never its tags.
+	// The list shows a formatted text in one line, with only bold, italic, and
+	// underline. A renderer gets the text without any tag.
+	inline, isInline := "", false
 	if text, ok := value.(string); ok && c.kind == "richtext" {
-		if renderer == "" && !c.whole {
-			value = richTextExcerpt(text)
-		} else {
-			value = richText(text)
+		if renderer == "" {
+			inline, isInline = richTextInline(text, c.whole), true
 		}
+		value = richText(text)
 	}
 	if c.isRepeater() {
 		text := c.repeaterText(value)
@@ -105,9 +106,12 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 		value = linkText(value)
 	}
 	var html string
-	if c.isLinks() && renderer == "" {
+	switch {
+	case c.isLinks() && renderer == "":
 		html = linkHTML(value, c.whole)
-	} else {
+	case isInline:
+		html = inline
+	default:
 		html = p.render(renderer, c, value, row)
 	}
 
@@ -125,6 +129,10 @@ func (p *Ptah) cell(c *column, value any, row Record) string {
 	}
 	if icon+style+class == "" {
 		return html
+	}
+	if strings.Contains(inline, "<") {
+		// Inside a flex box each tag would be an item, without the spaces between them.
+		html = "<span>" + html + "</span>"
 	}
 	return "<span" + style + ` class="inline-flex items-center` + class + `">` + icon + html + "</span>"
 }

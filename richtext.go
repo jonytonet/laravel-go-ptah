@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // The formatted text of a colsTipo "richtext" column.
@@ -39,6 +41,7 @@ var (
 	richAddress  = regexp.MustCompile(`(?i)^(?:https?://|mailto:|tel:|/|#)`)
 	richBreaks   = regexp.MustCompile(`<(?:br|/?(?:p|h2|h3|ul|ol|li|blockquote))>`)
 	richAnyTag   = regexp.MustCompile(`<[^>]*>`)
+	richParts    = regexp.MustCompile(`<(/?)([a-z0-9]+)[^>]*>|[^<]+`)
 )
 
 // cleanRichText is the same text with only the allowed tags; "" when there is
@@ -167,13 +170,81 @@ func cleanRichText(source string) string {
 	return ""
 }
 
-// richText is the text in one line, without any tag: what a cell, the export,
-// and the history show.
+// richText is the text in one line, without any tag: what the export and the
+// history show.
 func richText(source string) string { return plainRichText(cleanRichText(source)) }
 
-// richTextExcerpt is the start of the text, for a cell.
-func richTextExcerpt(source string) string {
-	return shortText(richText(source))
+// richTextInline is the text in one line with only bold, italic, and underline:
+// what the cell of the listing shows. The limit counts the letters, not the tags.
+func richTextInline(source string, whole bool) string {
+	clean := cleanRichText(source)
+	cut := !whole && utf8.RuneCountInString(plainRichText(clean)) > richExcerpt
+	var out strings.Builder
+	var marks, open []string
+	size, space := 0, false
+parts:
+	for _, part := range richParts.FindAllStringSubmatch(clean, -1) {
+		switch part[2] {
+		case "":
+		case "s", "a":
+			continue
+		case "strong", "em", "u":
+			if part[1] == "" {
+				marks = append(marks, part[2])
+			} else {
+				marks = marks[:len(marks)-1]
+			}
+			continue
+		default:
+			space = true
+			continue
+		}
+		for rest := html.UnescapeString(part[0]); rest != ""; {
+			word := strings.TrimLeftFunc(rest, unicode.IsSpace)
+			space = space || len(word) < len(rest)
+			rest = ""
+			if end := strings.IndexFunc(word, unicode.IsSpace); end >= 0 {
+				word, rest = word[:end], word[end:]
+			}
+			if word == "" {
+				break
+			}
+			gap := ""
+			if space && size > 0 {
+				gap = " "
+			}
+			if cut {
+				if size+len(gap) >= richExcerpt {
+					break parts
+				}
+				letters := []rune(word)
+				word = string(letters[:min(len(letters), richExcerpt-size-len(gap))])
+			}
+			// The marks close and open around the words, never around a space alone.
+			same := 0
+			for same < min(len(open), len(marks)) && open[same] == marks[same] {
+				same++
+			}
+			for _, mark := range slices.Backward(open[same:]) {
+				out.WriteString("</" + mark + ">")
+			}
+			out.WriteString(gap)
+			for _, mark := range marks[same:] {
+				out.WriteString("<" + mark + ">")
+			}
+			open = slices.Clone(marks)
+			out.WriteString(escapeHTML(word))
+			size += len(gap) + utf8.RuneCountInString(word)
+			space = false
+		}
+	}
+	for _, mark := range slices.Backward(open) {
+		out.WriteString("</" + mark + ">")
+	}
+	if cut {
+		out.WriteString("…")
+	}
+	return out.String()
 }
 
 func plainRichText(clean string) string {

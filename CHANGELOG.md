@@ -46,7 +46,8 @@ API; a patch release only fixes.
   lines as text.
 - **Formatted text fields.** `colsTipo: richtext` draws an editor with bold, italic, underline, headings,
   lists, quotes, and links. The server never keeps the HTML that it receives: it writes a new one, with a short
-  list of tags and no attributes. The listing, Excel, PDF, and the history show the text without tags.
+  list of tags and no attributes. The listing shows one line of it, with
+  bold, italic, and underline; Excel, PDF, and the history show the text without tags.
 - **Search everything (Ctrl+K).** With `PTAH_GLOBAL_SEARCH=true` the top bar has a button that finds the
   screens of the menu and the records of the screens registered with `.GlobalSearch()`: up to 5 per screen, with
   the search, company, locks, and permissions of that screen. Off by default.

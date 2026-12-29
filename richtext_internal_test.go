@@ -39,7 +39,29 @@ func TestRichTextKeepsOnlyTheAllowedTags(t *testing.T) {
 	if got := richText("<h2>Ol&aacute;, voc&ecirc;</h2><ul><li>a</li><li><b>b</b></li></ul>1 &lt; 2"); got != "Olá, você a b 1 < 2" {
 		t.Error(got)
 	}
-	if got := richTextExcerpt(strings.Repeat("á", 130)); got != strings.Repeat("á", 120)+"…" {
+	if got := richTextInline(strings.Repeat("á", 130), false); got != strings.Repeat("á", 120)+"…" {
+		t.Error(got)
+	}
+}
+
+// The same pairs run in the PHP and Rust ports.
+func TestTheCellKeepsBoldItalicAndUnderline(t *testing.T) {
+	long := "<p>" + strings.Repeat("a", 116) + " <b>bold tail</b></p>"
+	for from, to := range map[string]string{
+		"<blockquote><p>Cobrar na segunda. <strong>teste</strong></p></blockquote>":               "Cobrar na segunda. <strong>teste</strong>",
+		"<h2>T</h2><ul><li>a</li><li><i>b</i></li></ul><p><s>c</s> <a href='/x'><u>d</u></a></p>": "T a <em>b</em> c <u>d</u>",
+		"<b> a <i>b</i> </b>c<b> </b>":                      "<strong>a <em>b</em></strong> c",
+		"bo<b>ld</b><br><u>x&nbsp;y</u>":                    "bo<strong>ld</strong> <u>x y</u>",
+		`<b onclick=x>1 &lt; 2 & "3"</b><script>x</script>`: "<strong>1 &lt; 2 &amp; &quot;3&quot;</strong>",
+		long: strings.Repeat("a", 116) + " <strong>bol</strong>…",
+		"<b>" + strings.Repeat("é", 119) + "</b> <u>x</u>": "<strong>" + strings.Repeat("é", 119) + "</strong>…",
+		"<p> </p>": "",
+	} {
+		if got := richTextInline(from, false); got != to {
+			t.Errorf("%s\n got %s\nwant %s", from, got, to)
+		}
+	}
+	if got := richTextInline(long, true); !strings.HasSuffix(got, "<strong>bold tail</strong>") {
 		t.Error(got)
 	}
 }

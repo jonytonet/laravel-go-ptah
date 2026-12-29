@@ -106,6 +106,8 @@ func (e *engine) searchHits(ctx context.Context, term string) ([]any, error) {
 
 // plainCell is the text of a cell, without its markup.
 func plainCell(markup string) string {
+	// Bold, italic, and underline may be in the middle of a word.
+	markup = strings.NewReplacer("<strong>", "", "</strong>", "", "<em>", "", "</em>", "", "<u>", "", "</u>", "").Replace(markup)
 	text := []rune(strings.Join(strings.Fields(html.UnescapeString(markupInText.ReplaceAllString(markup, " "))), " "))
 	return string(text[:min(len(text), 120)])
 }
