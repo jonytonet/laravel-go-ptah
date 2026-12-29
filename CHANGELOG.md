@@ -8,6 +8,8 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
 ### Added
 
 - **Plugins** (experimental contract). `ptah.New().Plugins(...)` adds screens, masks, field types, cell methods, lookup
