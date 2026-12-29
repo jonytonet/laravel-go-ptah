@@ -19,7 +19,7 @@ import (
 var columnOptions = []struct{ name, key string }{
 	{"label", "colsNomeLogico"}, {"placeholder", "colsPlaceholder"}, {"default", "colsDefaultValue"}, {"align", "colsAlign"},
 	{"renderer", "colsRenderer"}, {"mask", "colsMask"}, {"relation", "colsRelacao"}, {"relation_display", "colsRelacaoExibe"},
-	{"relation_nested", "colsRelacaoNested"}, {"min_width", "colsMinWidth"}, {"cell_style", "colsCellStyle"}, {"cell_class", "colsCellClass"},
+	{"relation_nested", "colsRelacaoNested"}, {"relation_link", "colsRelacaoLink"}, {"min_width", "colsMinWidth"}, {"cell_style", "colsCellStyle"}, {"cell_class", "colsCellClass"},
 	{"cell_icon", "colsCellIcon"}, {"source", "colsSource"}, {"method", "colsMetodoCustom"}, {"method_raw", "colsMetodoRaw"},
 	{"order_by", "colsOrderBy"}, {"permission", "colsPermission"}, {"sd_mode", "colsSDMode"}, {"sd_model", "colsSDModel"},
 	{"sd_service", "colsSDService"}, {"sd_service_method", "colsSDServiceMethod"}, {"sd_value", "colsSDValor"}, {"sd_label", "colsSDLabel"},
@@ -50,7 +50,7 @@ var (
 		"colsFilterType", "colsFormBlock", "colsGravar", "colsHelpText", "colsHelper", "colsIsFilterable", "colsMask", "colsMaskEmpty",
 		"colsMaskTransform", "colsMetodoCustom", "colsMetodoRaw", "colsMinWidth", "colsNomeFisico", "colsNomeLogico", "colsOnChange",
 		"colsOperator", "colsOrderBy", "colsPermission", "colsPlaceholder", "colsReadonly", "colsRelacao", "colsRelacaoBusca",
-		"colsRelacaoExibe", "colsRelacaoNested", "colsRenderer", "colsRendererBadges", "colsRendererBoolFalse", "colsRendererBoolTrue",
+		"colsRelacaoExibe", "colsRelacaoLink", "colsRelacaoNested", "colsRenderer", "colsRendererBadges", "colsRendererBoolFalse", "colsRendererBoolTrue",
 		"colsRendererColor", "colsRendererCents", "colsRendererCurrency", "colsRendererDecimals", "colsRendererDurationUnit",
 		"colsRendererFormat", "colsRendererImageHeight", "colsRendererImageWidth", "colsRendererLinkLabel", "colsRendererLinkNewTab",
 		"colsRendererLinkTemplate", "colsRendererLocale", "colsRendererMax", "colsRendererMaxChars", "colsRendererQrSize", "colsRequired",

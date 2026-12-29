@@ -63,7 +63,7 @@ func (e *engine) listing(ctx context.Context) (object, error) {
 		cells := object{}
 		for _, c := range visible {
 			value := row[c.field]
-			html := e.app.cell(c, shown.at(c, i, value), row)
+			html := e.relationLink(c, value, e.app.cell(c, shown.at(c, i, value), row))
 			if text, ok := value.(string); ok && grouped != "" && isInteger(c.dataType) && isNumericText(text) {
 				// The sum of an integer column comes back as numeric.
 				value = int64(phpFloat(text))

@@ -44,8 +44,10 @@ type engine struct {
 	preferencesKey string
 	perms          permissions
 	abilities      map[string]bool
-	joins          []join
-	distinct       bool
+	// relationPages has the page of each colsRelacaoLink the person may open.
+	relationPages map[string]string
+	joins         []join
+	distinct      bool
 
 	// The state of the listing.
 	page, perPage   int64
@@ -211,6 +213,10 @@ func (e *engine) readAbilities(r *web.Request) error {
 			return err
 		}
 		e.abilities[name] = allowed
+	}
+
+	if err := e.readRelationPages(r); err != nil {
+		return err
 	}
 
 	// Restoring is an update for the gate; exporting reads the same rows as the
@@ -508,6 +514,10 @@ func (e *engine) linkFields() []string {
 	for _, cf := range asList(e.cfg.raw["customFilters"]) {
 		add(textAt(cf, "field"))
 		add(textAt(cf, "colRelation"))
+	}
+	// The record itself: what the link of a relation opens.
+	if e.cfg.hasColumn("id") && !slices.Contains(e.cfg.denied, "id") {
+		add("id")
 	}
 	return out
 }
