@@ -24,7 +24,6 @@ const (
 // changes are the fields that differ, as [before, after], in the order of the
 // columns of the table. Hidden and automatic columns never enter.
 func (e *engine) changes(before, after Record) ordered {
-	var out ordered
 	short := func(v any) any {
 		switch v.(type) {
 		case map[string]any, []any:
@@ -35,11 +34,21 @@ func (e *engine) changes(before, after Record) ordered {
 		}
 		return v
 	}
+	out := e.wholeChanges(before, after)
+	for _, field := range out.keys {
+		pair := asList(out.values[field])
+		out.values[field] = []any{short(pair[0]), short(pair[1])}
+	}
+	return out
+}
+
+// wholeChanges is changes with the values as they are.
+func (e *engine) wholeChanges(before, after Record) (out ordered) {
 	for _, column := range e.cfg.columns {
 		field := column.name
 		value, ok := after[field]
 		if ok && !slices.Contains(automatic, field) && !e.cfg.isHidden(field) && !reflect.DeepEqual(before[field], value) {
-			out.set(field, []any{short(before[field]), short(value)})
+			out.set(field, []any{before[field], value})
 		}
 	}
 	return out

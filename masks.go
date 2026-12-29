@@ -11,7 +11,7 @@ import (
 // letter, and * either, and what goes to the database.
 type Mask struct {
 	Patterns []string
-	// Store is digits, alnum, upper, lower, trim, decimal, or raw.
+	// Store is digits, alnum, alnum_upper, upper, lower, trim, decimal, or raw.
 	Store string
 }
 
@@ -117,6 +117,8 @@ func (m *Mask) stored(value string) string {
 		return keep(value, isDigit)
 	case "alnum":
 		return keep(value, isAlnum)
+	case "alnum_upper":
+		return strings.ToUpper(keep(value, isAlnum))
 	case "upper":
 		return strings.ToUpper(strings.TrimSpace(value))
 	case "lower":

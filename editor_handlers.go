@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,18 @@ var editorChoices = func() object {
 	}
 	return out
 }()
+
+// editorChoices are the choices with the types and the masks of the plugins.
+func (p *Ptah) editorChoices() object {
+	if len(p.types) == 0 {
+		return editorChoices
+	}
+	out := maps.Clone(editorChoices)
+	for _, name := range p.kindNames() {
+		out["fieldTypes"] = append(slices.Clone(asList(out["fieldTypes"])), name)
+	}
+	return out
+}
 
 // broadcastPrefixes are the kinds of a channel and how Livewire names them.
 var broadcastPrefixes = map[string]any{"public": "echo", "private": "echo-private", "presence": "echo-presence"}
@@ -253,7 +267,7 @@ func (p *Ptah) showConfig(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return respond(object{
-		"can": true, "screen": s.key, "model": s.table, "route": s.route(), "document": ed.document(), "choices": editorChoices, "hints": ed.hints(),
+		"can": true, "screen": s.key, "model": s.table, "route": s.route(), "document": ed.document(), "choices": p.editorChoices(), "hints": ed.hints(),
 		"options": object{
 			"permissionsModule": p.cfg.Permissions, "permissionKeys": keys, "notificationsEnabled": p.cfg.Notifications.Enabled,
 			"broadcast": object{

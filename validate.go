@@ -48,6 +48,11 @@ func (p *Ptah) validate(ctx context.Context, cols []*column, data map[string]any
 				break
 			}
 		}
+		if kind := p.typeOf(c); errors[c.field] == nil && kind != nil && kind.Valid != nil {
+			if message := kind.Valid(text); message != "" {
+				errors[c.field] = strings.ReplaceAll(message, ":label", c.label)
+			}
+		}
 	}
 	return errors
 }

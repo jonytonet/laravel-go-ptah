@@ -104,6 +104,13 @@ type Ptah struct {
 	aiTools     []AITool
 	aiCommands  []namedCommand
 	warned      sync.Map
+	plugins     []Plugin
+	// installed, owners, types, and listeners are what the plugins registered.
+	installed []installed
+	owners    map[string]string
+	types     map[string]*FieldType
+	listeners []recordListener
+	declared  *declared
 }
 
 // New returns the package. Each configure function changes the settings read
@@ -112,6 +119,7 @@ func New(configure ...func(cfg *Config)) *Ptah {
 	p := &Ptah{
 		configure: configure, masks: map[string]Mask{}, cellMethods: map[string]CellMethod{},
 		visibility: map[string]ActionVisibility{}, lookups: map[string]LookupSource{}, bulk: map[string]BulkHandler{},
+		owners: map[string]string{}, types: map[string]*FieldType{},
 		widgets: map[string][]Widget{}, auth: AuthConfig{Home: "/dashboard", PhotoDisk: "public"},
 	}
 	return p.AITools(p.ownAITools()...)
@@ -199,6 +207,9 @@ func (p *Ptah) Register(app *laravel.Registrar) error {
 	p.presets = nil
 	for _, name := range p.cfg.MaskPresets {
 		p.presets = append(p.presets, strings.ToLower(strings.TrimSpace(name)))
+	}
+	if err := p.installPlugins(app); err != nil {
+		return err
 	}
 	if err := p.screens.validate(); err != nil {
 		return err

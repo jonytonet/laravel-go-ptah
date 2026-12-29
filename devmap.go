@@ -190,10 +190,20 @@ type projectMap struct {
 	Screens  []mapScreen `json:"screens"`
 	Menu     []string    `json:"menu"`
 	Todos    []string    `json:"todos"`
+	Plugins  []mapPlugin `json:"plugins"`
+}
+
+// mapPlugin is a plugin and what it registered, by kind.
+type mapPlugin struct {
+	Name  string  `json:"name"`
+	Items ordered `json:"items"`
 }
 
 func (p *Ptah) projectMap(ctx context.Context, models, root string) (*projectMap, error) {
-	out := &projectMap{Entities: []mapEntity{}, Menu: []string{}, Todos: todosIn(root)}
+	out := &projectMap{Entities: []mapEntity{}, Menu: []string{}, Todos: todosIn(root), Plugins: []mapPlugin{}}
+	for _, plugin := range p.installed {
+		out.Plugins = append(out.Plugins, mapPlugin{plugin.name, plugin.items})
+	}
 	declared := readModels(models)
 	for _, m := range declared {
 		entity, err := describeEntity(ctx, m, declared)
@@ -376,6 +386,16 @@ func (m *projectMap) text() string {
 		}
 		lines = append(lines, fmt.Sprintf("%s  route=%s  perm=%s  cols=%s  filters=%d%s", s.Model, firstFilled(s.Route, "(global)"),
 			firstFilled(scalarText(s.Permission), "(none)"), cols, s.Filters, served))
+	}
+	if len(m.Plugins) > 0 {
+		lines = append(lines, "", fmt.Sprintf("## Plugins (%d)", len(m.Plugins)))
+		for _, plugin := range m.Plugins {
+			line := plugin.Name
+			for _, kind := range plugin.Items.keys {
+				line += "  " + kind + "=" + strings.Join(textsOf(plugin.Items.values[kind]), ",")
+			}
+			lines = append(lines, line)
+		}
 	}
 	if len(m.Menu) > 0 {
 		lines = append(append(lines, "", "## Menu"), m.Menu...)

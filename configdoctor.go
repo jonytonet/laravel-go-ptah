@@ -157,6 +157,10 @@ func (a *audit) columns() {
 	for _, item := range columns {
 		c := asMap(item)
 		field := fieldName(c)
+		if kind := textAt(c, "colsTipo"); isPluginKind(kind) && a.p.types[kind] == nil {
+			plugin, _, _ := strings.Cut(kind, ".")
+			a.say(levelError, "field type of a plugin", field, "the type '%s' is of the plugin '%s', which is not installed: the field is read-only", kind, plugin)
+		}
 		for _, key := range storedKeys(c) {
 			if strings.HasPrefix(key, "cols") && !slices.Contains(columnKeys, key) {
 				hint := ""

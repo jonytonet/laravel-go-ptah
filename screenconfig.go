@@ -167,7 +167,7 @@ func (cfg *screenConfig) permissionGate(intent string) string {
 
 // loadConfig reads the config and the columns of a screen; nil when its table
 // does not exist.
-func loadConfig(ctx context.Context, list screens, s *Screen) (*screenConfig, error) {
+func (p *Ptah) loadConfig(ctx context.Context, s *Screen) (*screenConfig, error) {
 	columns, err := readColumns(ctx, s.table)
 	if err != nil || len(columns) == 0 {
 		return nil, err
@@ -176,7 +176,8 @@ func loadConfig(ctx context.Context, list screens, s *Screen) (*screenConfig, er
 	if err != nil {
 		return nil, err
 	}
-	return buildConfig(list, s, columns, stored), nil
+	p.readTypes(s, stored)
+	return buildConfig(p.screens, s, columns, stored), nil
 }
 
 // findStoredConfig reads the config of the route and, without one, the global

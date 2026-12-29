@@ -19,7 +19,7 @@ import (
 var columnOptions = []struct{ name, key string }{
 	{"label", "colsNomeLogico"}, {"placeholder", "colsPlaceholder"}, {"default", "colsDefaultValue"}, {"align", "colsAlign"},
 	{"renderer", "colsRenderer"}, {"mask", "colsMask"}, {"relation", "colsRelacao"}, {"relation_display", "colsRelacaoExibe"},
-	{"relation_nested", "colsRelacaoNested"}, {"relation_link", "colsRelacaoLink"}, {"repeater", "colsRepeater"}, {"repeater_min", "colsRepeaterMin"}, {"repeater_max", "colsRepeaterMax"},
+	{"relation_nested", "colsRelacaoNested"}, {"relation_link", "colsRelacaoLink"}, {"repeater", "colsRepeater"}, {"repeater_min", "colsRepeaterMin"}, {"repeater_max", "colsRepeaterMax"}, {"fill", "colsFill"},
 	{"pivot", "colsPivotTable"}, {"pivot_foreign", "colsPivotForeign"}, {"pivot_related", "colsPivotRelated"}, {"min_width", "colsMinWidth"}, {"cell_style", "colsCellStyle"}, {"cell_class", "colsCellClass"},
 	{"cell_icon", "colsCellIcon"}, {"source", "colsSource"}, {"method", "colsMetodoCustom"}, {"method_raw", "colsMetodoRaw"},
 	{"order_by", "colsOrderBy"}, {"permission", "colsPermission"}, {"sd_mode", "colsSDMode"}, {"sd_model", "colsSDModel"},
@@ -47,7 +47,7 @@ var (
 	columnHelpers = []string{"dateFormat", "dateTimeFormat", "currencyFormat", "yesOrNot", "flagChannel"}
 	// columnKeys are the keys of a column that something reads.
 	columnKeys = []string{
-		"colsAlign", "colsCellClass", "colsCellIcon", "colsCellStyle", "colsCss", "colsDefaultValue", "colsEditableForm", "colsFilterMultiple",
+		"colsAlign", "colsCellClass", "colsCellIcon", "colsCellStyle", "colsCss", "colsDefaultValue", "colsEditableForm", "colsFill", "colsFilterMultiple",
 		"colsFilterType", "colsFormBlock", "colsGravar", "colsHelpText", "colsHelper", "colsIsFilterable", "colsMask", "colsMaskEmpty",
 		"colsMaskTransform", "colsMetodoCustom", "colsMetodoRaw", "colsMinWidth", "colsNomeFisico", "colsNomeLogico", "colsOnChange",
 		"colsOperator", "colsOrderBy", "colsPermission", "colsPivotForeign", "colsPivotRelated", "colsPivotTable", "colsPlaceholder", "colsReadonly", "colsRelacao", "colsRelacaoBusca",

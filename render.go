@@ -199,7 +199,7 @@ func (p *Ptah) render(renderer string, c *column, value any, row Record) string 
 		size := int64(floatAt(c.raw, "colsRendererQrSize", 64))
 		return fmt.Sprintf(`<span x-data x-init="$nextTick(() => { if(window.QRCode) new QRCode($el.querySelector('div'), {text: $el.dataset.qr, width:%d, height:%d, colorDark:'#1a1a1a', colorLight:'#fff'}); })" data-qr="%s"><div title="%[3]s"></div></span>`, size, size, escapeHTML(text))
 	}
-	return escapeHTML(text)
+	return escapeHTML(p.shownText(c, text))
 }
 
 // optionLabel is the label colsSelect has for a value.

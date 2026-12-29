@@ -188,7 +188,7 @@ func (p *Ptah) screenPage(r *web.Request) *web.Response {
 	if err := p.authorize(r, s, Read); err != nil {
 		return web.Fail(err)
 	}
-	cfg, err := loadConfig(r, p.screens, s)
+	cfg, err := p.loadConfig(r, s)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -90,7 +90,26 @@ func (e *engine) runAction(r *web.Request, name string, ids []any) (ok bool, rem
 		if err != nil {
 			return false, nil, err
 		}
-		done, err := execute(r, frag(statement+" where "+where.sql, where.args...))
+		event := "deleted"
+		if soft && force {
+			event = "force_deleted"
+		}
+		var done int64
+		err = e.app.together(r, func(ctx context.Context) error {
+			rows, err := e.leavingRows(ctx, where)
+			if err != nil {
+				return err
+			}
+			if done, err = execute(ctx, frag(statement+" where "+where.sql, where.args...)); err != nil {
+				return err
+			}
+			for _, row := range rows {
+				if err := e.announce(ctx, r, event, row["id"], row, nil, ordered{}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return false, nil, failed("deleting records of "+e.cfg.table, err)
 		}
@@ -117,7 +136,23 @@ func (e *engine) runAction(r *web.Request, name string, ids []any) (ok bool, rem
 			if err != nil {
 				return false, nil, err
 			}
-			if _, err := execute(r, frag("update "+table+` set "deleted_at" = null where `+where.sql, where.args...)); err != nil {
+			err = e.app.together(r, func(ctx context.Context) error {
+				rows, err := e.leavingRows(ctx, where)
+				if err != nil {
+					return err
+				}
+				if _, err := execute(ctx, frag("update "+table+` set "deleted_at" = null where `+where.sql, where.args...)); err != nil {
+					return err
+				}
+				for _, row := range rows {
+					row["deleted_at"] = nil
+					if err := e.announce(ctx, r, "restored", row["id"], nil, row, ordered{}); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
 				return false, nil, failed("restoring records of "+e.cfg.table, err)
 			}
 			for _, id := range returning {

@@ -186,7 +186,7 @@ func (p *Ptah) exportsPage(r *web.Request, user int64) (object, error) {
 		if _, known := titles[key]; !known {
 			titles[key] = key
 			if s := p.screens.find(key); s != nil {
-				cfg, err := loadConfig(r, p.screens, s)
+				cfg, err := p.loadConfig(r, s)
 				if err != nil {
 					return nil, err
 				}

@@ -792,7 +792,14 @@ func (p *Ptah) deleteRecord(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := execute(r, statement); err != nil {
+	err = p.together(r, func(ctx context.Context) error {
+		gone, err := execute(ctx, statement)
+		if err != nil || gone == 0 {
+			return err
+		}
+		return e.announce(ctx, r, "deleted", record["id"], leaving, nil, ordered{})
+	})
+	if err != nil {
 		slog.WarnContext(r, "ptah: the database refused to delete", "screen", e.screen.key, "id", record["id"], "error", err)
 		return refuse(p.deletionProblem(r, err))
 	}
@@ -821,7 +828,18 @@ func (p *Ptah) restoreRecord(r *web.Request) *web.Response {
 	if !ok || !e.cfg.softDeletes() {
 		return web.Fail(notFound())
 	}
-	restored, err := execute(r, updateTable(e.cfg.table, assignments{{"deleted_at", frag("null")}}, allOf(where, frag(e.name("deleted_at")+" is not null"))))
+	var restored int64
+	err = p.together(r, func(ctx context.Context) (err error) {
+		restored, err = execute(ctx, updateTable(e.cfg.table, assignments{{"deleted_at", frag("null")}}, allOf(where, frag(e.name("deleted_at")+" is not null"))))
+		if err != nil || restored == 0 || !p.listening() {
+			return err
+		}
+		row, err := e.wholeRecord(ctx, r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		return e.announce(ctx, r, "restored", r.PathValue("id"), nil, row, ordered{})
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -842,13 +860,14 @@ func (p *Ptah) restoreRecord(r *web.Request) *web.Response {
 // What the server does when a field changes.
 
 // triggers are the fields the server wants to hear about: the ones with a
-// formula, and the ones another field depends on.
-func (cfg *screenConfig) triggers() []any {
+// formula, the ones another field depends on, and the ones whose type fills
+// others.
+func (p *Ptah) triggers(cfg *screenConfig) []any {
 	out := []any{}
 	for _, c := range cfg.form() {
 		formula, _ := c.raw["colsOnChange"].(string)
 		isParent := slices.ContainsFunc(cfg.cols, func(other *column) bool { return other.raw["colsSDDependsOn"] == c.field })
-		if strings.TrimSpace(formula) != "" || isParent {
+		if strings.TrimSpace(formula) != "" || isParent || p.fills(c) {
 			out = append(out, c.field)
 		}
 	}
@@ -893,7 +912,7 @@ func (p *Ptah) formTriggers(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return respond(object{"fields": e.cfg.triggers()})
+	return respond(object{"fields": p.triggers(e.cfg)})
 }
 
 func (p *Ptah) invalid(field, rule string) *web.Response {
@@ -953,6 +972,7 @@ func (p *Ptah) changeField(r *web.Request) *web.Response {
 	before, labels := maps.Clone(form.data), maps.Clone(form.labels)
 	e.cfg.clearDependents(field, form, 0)
 	e.cfg.applyFormula(r, field, form)
+	e.fill(r, field, id, form)
 
 	changed, relabeled := object{}, object{}
 	for _, c := range e.cfg.form() {

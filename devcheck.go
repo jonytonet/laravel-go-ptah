@@ -301,6 +301,14 @@ func (k *checker) inspectColumns(ctx context.Context, known *catalog, model stri
 				k.say("error", "col %q: %s column %q is not in %s — using it does nothing", field, use[1], name, k.table)
 			}
 		}
+		if kind := k.p.types[textAt(c, "colsTipo")]; kind != nil && kind.Fill != nil {
+			targets := fillTargets(c["colsFill"])
+			for _, target := range targets.keys {
+				if name := scalarText(targets.values[target]); k.column(name) == nil {
+					k.say("warning", "col %q: colsFill sends %q to %q, which is not a column of %s", field, target, name, k.table)
+				}
+			}
+		}
 		if mask := textAt(c, "colsMask"); mask != "" && k.p.mask(mask) == nil && !slices.Contains(clientMasks, mask) {
 			k.say("warning", "col %q: mask %q is not registered — the field renders without a mask (register it with Ptah.Mask or enable a preset)", field, mask)
 		}

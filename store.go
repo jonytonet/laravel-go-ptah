@@ -156,6 +156,12 @@ func (p *Ptah) storedValue(c *column, value any) any {
 	if empty && c.emptyIsNull() {
 		return nil
 	}
+	if kind := p.typeOf(c); kind != nil && kind.Store != nil && isText {
+		if m := p.mask(c.text("colsMask")); m != nil {
+			text = m.stored(text)
+		}
+		return kind.Store(text)
+	}
 	if transform := strings.TrimSpace(c.text("colsMaskTransform")); transform != "" {
 		return transformed(transform, value)
 	}

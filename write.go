@@ -64,13 +64,14 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 	}
 	e.stamp(&values, current == nil)
 
-	var before Record
+	var before, after Record
+	listening := e.app.listening()
 	recorded, event := e.app.screens.recordsHistory(e.cfg.table), "created"
 	if current != nil {
 		event = "updated"
 	}
 	rules := e.app.rulesOf(r, e.cfg.table, event)
-	if (recorded || rules != nil) && current != nil {
+	if (recorded || rules != nil || listening) && current != nil {
 		if before, err = e.wholeRecord(r, current["id"]); err != nil {
 			return nil, "", false, err
 		}
@@ -84,15 +85,42 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 		return err
 	}
 	var links ordered
-	if slices.ContainsFunc(e.cfg.form(), (*column).isLinks) {
-		// The record and its links are stored together, or none is.
+	hasLinks := slices.ContainsFunc(e.cfg.form(), (*column).isLinks)
+	// written is the record without what a new one took from the DEFAULTs.
+	written := func() Record {
+		out := maps.Clone(after)
+		if current == nil {
+			maps.DeleteFunc(out, func(field string, _ any) bool { return !values.has(field) })
+		}
+		return out
+	}
+	if hasLinks || listening {
+		// The record, its links, and what the plugins store are saved together, or
+		// nothing is.
 		err = db.Transaction(r, func(ctx context.Context) error {
 			if err := write(ctx); err != nil {
 				return err
 			}
 			var err error
-			links, err = e.saveLinks(ctx, id, data)
-			return err
+			if hasLinks {
+				if links, err = e.saveLinks(ctx, id, data); err != nil {
+					return err
+				}
+			}
+			if !listening {
+				return nil
+			}
+			if after, err = e.wholeRecord(ctx, id); err != nil {
+				return err
+			}
+			changes := e.wholeChanges(before, written())
+			for _, field := range links.keys {
+				changes.set(field, links.values[field])
+			}
+			if current != nil && len(changes.keys) == 0 {
+				return nil
+			}
+			return e.announce(ctx, r, event, id, before, after, changes)
 		})
 	} else {
 		err = write(r)
@@ -101,17 +129,14 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 		return nil, "", false, err
 	}
 	if recorded || rules != nil {
-		after, err := e.wholeRecord(r, id)
-		if err != nil {
-			return id, "", true, err
+		if after == nil {
+			if after, err = e.wholeRecord(r, id); err != nil {
+				return id, "", true, err
+			}
 		}
 		changed := current == nil || len(e.changes(before, after).keys) > 0 || len(links.keys) > 0
-		written := maps.Clone(after)
-		if current == nil {
-			maps.DeleteFunc(written, func(field string, _ any) bool { return !values.has(field) })
-		}
 		if recorded && changed {
-			changes := e.changes(before, written)
+			changes := e.changes(before, written())
 			for _, field := range links.keys {
 				if !e.cfg.isHidden(field) {
 					changes.set(field, links.values[field])
@@ -124,18 +149,18 @@ func (e *engine) putChecked(r *web.Request, data, current Record, check func(now
 		}
 	}
 
-	name, after := "AfterCreate", hooks.AfterCreate
+	name, hook := "AfterCreate", hooks.AfterCreate
 	if current != nil {
-		name, after = "AfterUpdate", hooks.AfterUpdate
+		name, hook = "AfterUpdate", hooks.AfterUpdate
 	}
-	if after == nil {
+	if hook == nil {
 		return id, "", true, nil
 	}
 	record, err := e.record(r, scalarText(id))
 	if err != nil {
 		return id, "", true, err
 	}
-	if redirect, err = after(h, data, record); err != nil {
+	if redirect, err = hook(h, data, record); err != nil {
 		return id, "", true, &hookFailure{name, err}
 	}
 	if !isSafeURL(redirect) {

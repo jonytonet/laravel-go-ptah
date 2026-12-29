@@ -78,6 +78,7 @@ Without that module, create the user with a seeder of yours. After the install, 
 - **Visual config editor**, and the same thing from the command line
 - **Modules**, each one optional: login with 2FA and sessions, menu, companies, roles and
   permissions, notifications, settings, AI assistant
+- **Plugins**, with Brazilian fields ready: CEP, CNPJ, CPF, phone, and Pix key
 - **Appearance** per person: light and dark, accent, density, font size; English and Portuguese
 - **For developers and agents**: `ptah:map`, `ptah:check`, `ptah:why-empty`, an MCP server, skills, and
   a JSON Schema of the config
@@ -217,6 +218,68 @@ every key of the config. What Go resolves in another way:
   link to `/clients?f[id]=<key>`. It stays plain text for a person who may not read that screen.
 - **Classes.** A name that is a class in PHP is a name registered in Go, with the methods above.
 - **`lifecycleHooks`** in the config do not run. Use `Hooks`.
+
+## Plugins
+
+A plugin adds screens, masks, field types, cell methods, lookup sources, bulk handlers, settings, AI tools,
+widgets, and record listeners in one line. The contract is experimental: a minor release may change it.
+
+```go
+ptah.New().Plugins(br.New())
+```
+
+### `plugins/br`: Brazilian fields
+
+| `colsTipo` | Accepts | Stores | Fills |
+| --- | --- | --- | --- |
+| `br.cep` | 8 digits | digits | `street`, `district`, `city`, `state` |
+| `br.cnpj` | numbers or letters, with the check digits | 14 characters, in upper case | `name`, `trade_name`, `street`, `number`, `complement`, `district`, `city`, `state`, `zip`, `email`, `phone` |
+| `br.cpf` | 11 digits, with the check digits | digits | |
+| `br.phone` | 10 or 11 digits, with a real area code | digits | |
+| `br.pix` | CPF, CNPJ, e-mail, phone, or random key | the key as the banks write it: a phone is `+55...` | |
+
+`colsFill` says which field receives each value, in the config or on the command line
+(`zip:br.cep:fill=street=address;city=city`):
+
+```json
+{"colsNomeFisico": "zip", "colsTipo": "br.cep",
+ "colsFill": {"street": "address", "district": "district", "city": "city", "state": "uf"}}
+```
+
+It writes in empty fields, and over what it wrote before. It never replaces what a person typed. When the
+service does not answer in 3 seconds, the form goes on without it.
+
+**What leaves your server**: the CEP or the CNPJ, sent to [BrasilAPI](https://brasilapi.com.br); a CEP that it
+does not answer goes to [ViaCEP](https://viacep.com.br). Answers stay in the cache for 30 days. `br.Offline()`
+turns the services off, and `br.Services(...)` points at your own copy.
+
+### Writing one
+
+```go
+type Audit struct{}
+
+func (Audit) Name() string { return "audit" }
+
+func (Audit) Register(r *ptah.Registry) error {
+	r.FieldType("audit.code", ptah.FieldType{Mask: ptah.Mask{Patterns: []string{"AAA-000"}, Store: "upper"}})
+	r.OnRecord(func(ctx context.Context, ev *ptah.RecordEvent) error {
+		_, err := db.Exec(ctx, "insert into audits (screen, record, event) values (?, ?, ?)", ev.Screen, ev.ID, ev.Name)
+		return err
+	})
+	return nil
+}
+```
+
+- **Names.** Two plugins that register the same name stop the application at the start, with the name of both.
+  What the application registers replaces what a plugin registers.
+- **Field types.** The browser, the filters, and the exports see a text with a mask. Without the plugin the
+  field is read-only, and `ptah:config:doctor` says which plugin is missing.
+- **Record events.** `created`, `updated`, `deleted`, `restored`, and `force_deleted`, from the form, the inline
+  edit, the kanban, the bulk actions, and the import. A listener runs in the transaction of the write: what it
+  stores is saved with the record, and its error undoes both. Slow work goes to a queue. Without a listener
+  there is no extra query.
+- The columns with secrets, and the hidden ones of the screen, are never in an event.
+- `ptah.RecordChanged` tells the plugins about a write your own code did.
 
 ## Generators
 

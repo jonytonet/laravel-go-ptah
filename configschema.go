@@ -178,7 +178,7 @@ func checkColumn(c map[string]any, path string) *configError {
 	field := textAt(c, "colsNomeFisico")
 	if kind := c["colsTipo"]; kind != nil && kind != "" {
 		switch {
-		case !among(kind, configKinds):
+		case !among(kind, configKinds) && !isPluginKind(textAt(c, "colsTipo")):
 			return invalidOption("cols", path+".colsTipo", field, kind, configKinds, "column type")
 		case kind == "select" && phpEmpty(c["colsSelect"]):
 			return missingDependency(path+".colsSelect", field, "colsSelect")

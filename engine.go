@@ -135,7 +135,7 @@ func (p *Ptah) loadFor(ctx context.Context, key, user string, company int64, ope
 	if s == nil || err != nil {
 		return nil, err
 	}
-	cfg, err := loadConfig(ctx, p.screens, s)
+	cfg, err := p.loadConfig(ctx, s)
 	if err != nil {
 		return nil, failed("reading the config of "+s.key, err)
 	}
