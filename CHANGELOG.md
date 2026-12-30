@@ -8,7 +8,9 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-30
+## [0.7.1] - 2026-12-30
+
+The tag `v0.7.0` was created by mistake on the code of 0.6.0, without anything below, and is retracted. Use 0.7.1.
 
 ### Added
 
