@@ -8,6 +8,8 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Added
 
 - **The cards of `/ptah-health` open** (`@ptah-ui/kit` 0.7.0): the reason, since when, what to do, the jobs and deliveries that

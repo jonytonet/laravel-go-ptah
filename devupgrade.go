@@ -21,7 +21,7 @@ const (
 	uiPackage  = "@ptah-ui/kit"
 	// uiVersion is the first release of the kit that knows everything the API of
 	// this version answers.
-	uiVersion = "0.6.0"
+	uiVersion = "0.7.0"
 	maxListed = 15
 )
 
