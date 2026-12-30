@@ -101,6 +101,9 @@ func TestListingCharts(t *testing.T) {
 
 	// A bar filters the listing and the other charts, not its own.
 	is("?charts[status]==paid", "status", "Paid=2>=paid Late=1>=late Others=1> total 4")
+	if got := bars(t, client, "?charts[paid]==1", "document"); !strings.Contains(got, "=1>null total 2") {
+		t.Errorf("the group without a value is not the last of the tie: %s", got)
+	}
 	is("?charts[status]==paid", "paid", "Yes!=2>=1 total 2")
 	answer := list("?charts[status]==paid&charts[nope]==1", 3, 2)
 	if got := dig(answer, "state.charts"); !reflect.DeepEqual(got, any(map[string]any{"status": "=paid"})) || dig(answer, "totals.1.value") != 2.0 {

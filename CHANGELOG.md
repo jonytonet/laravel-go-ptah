@@ -25,6 +25,7 @@ API; a patch release only fixes.
 
 - **A `breakdown` of the dashboard over a true or false column** showed the false rows as "No value".
 - Two bars of a `breakdown` with the same value could change places at each visit.
+- On PostgreSQL, a group of a `breakdown` with nothing to sum came first, with 0, and took the place of a real bar.
 - A `breakdown` over a date showed it as the database writes it (`2026-10-08T10:00:00`), not as `08/10/2026 10:00`.
 
 ### Documentation

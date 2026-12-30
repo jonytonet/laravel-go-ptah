@@ -422,7 +422,9 @@ func (p *Ptah) breakdownOf(ctx context.Context, s *widgetSource, w *Widget) (obj
 		field, _ := s.column(w.Field)
 		order = w.Aggregate + "(" + quote(field) + ")"
 	}
-	rows, err := selectRecords(ctx, s.query(group+" as g, "+amounts, " group by "+group+" order by "+order+" desc, "+group+" asc limit ?", w.limit(20)))
+	rows, err := selectRecords(ctx, s.query(group+" as g, "+amounts, " group by "+group+
+		// A sum of nothing counts as 0, and the group without a value is the last of a tie, on both databases.
+		" order by coalesce("+order+", 0) desc, case when "+group+" is null then 1 else 0 end, "+group+" asc limit ?", w.limit(20)))
 	if err != nil {
 		return nil, err
 	}
