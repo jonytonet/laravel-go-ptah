@@ -49,7 +49,7 @@ func bars(t *testing.T, client *laraveltest.Client, query, key string) string {
 func TestListingCharts(t *testing.T) {
 	client := newApp(t, orders())
 	withCharts(t, client, `[
-		{"key": "status", "type": "breakdown", "label": " By status ", "group_by": "status", "limit": 2, "color": "warn"},
+		{"key": "status", "type": "breakdown", "style": "donut", "label": " By status ", "group_by": "status", "limit": 2, "color": "warn"},
 		{"key": "month", "type": "trend", "label": "Total", "aggregate": "sum", "field": "total", "format": "money", "date_field": "ordered_at", "group": "month", "days": 60},
 		{"key": "week", "type": "trend", "label": "Due", "date_field": "due", "group": "week", "days": 21},
 		{"key": "cents", "type": "breakdown", "label": "Cents", "aggregate": "sum", "field": "cents", "format": "money", "group_by": "customer.name"},
@@ -122,14 +122,14 @@ func TestListingCharts(t *testing.T) {
 		list("?"+wrong, 4, 3, 2, 1)
 	}
 	_, answer = call(t, client, "GET", "orders/charts?charts[month]==2026-11-01&charts[status]==paid&charts[document]=null", nil)
-	for path, want := range map[string]any{"data.0.selected.label": "Paid", "data.1.selected.label": "11/2026", "data.6.selected.label": "None", "data.2.selected": nil, "data.0.color": "warn", "data.0.label": "By status"} {
+	for path, want := range map[string]any{"data.0.selected.label": "Paid", "data.1.selected.label": "11/2026", "data.6.selected.label": "None", "data.2.selected": nil, "data.0.color": "warn", "data.0.style": "donut", "data.1.style": "bar", "data.0.label": "By status"} {
 		if got := dig(answer, path); got != want && !(want == "None" && got != nil && got != "null") {
 			t.Errorf("%s: %v", path, got)
 		}
 	}
 
 	_, schema := call(t, client, "GET", "orders/schema", nil)
-	if got := dig(schema, "charts.0"); !reflect.DeepEqual(got, any(map[string]any{"key": "status", "type": "breakdown", "label": "By status"})) || dig(schema, "preferences.charts_hidden") != false {
+	if got := dig(schema, "charts.0"); !reflect.DeepEqual(got, any(map[string]any{"key": "status", "type": "breakdown", "style": "donut", "label": "By status"})) || dig(schema, "preferences.charts_hidden") != false {
 		t.Errorf("schema: %v", got)
 	}
 	if _, answer := call(t, client, "PUT", "orders/preferences", map[string]any{"charts_hidden": true}); answer["charts_hidden"] != true {
@@ -173,11 +173,14 @@ func TestChartCommand(t *testing.T) {
 	client := newApp(t, orders())
 	const month = "month:type=trend:label=Revenue: total:aggregate=sum:field=total:format=money:date_field=ordered_at:group=month:days=365:color=success"
 	const status = "by_status:type=breakdown:label=By Status:group_by=status:limit=3:labels=late=Late!;open=Aberto"
+	const donut = "donut:type=breakdown:style=donut:label=Donut:aggregate=sum:field=total:group_by=status"
+	client.Command(`ptah:config orders --chart="` + donut + `"`).AssertSuccessful()
 	client.Command(`ptah:config orders --chart="by_status:type=trend" --chart="` + month + `"`).AssertSuccessful()
 	client.Command(`ptah:config orders --chart="by_status:type=breakdown:group_by=status:limit=3:labels=open=Aberto; late=Late!"`).AssertSuccessful()
-	client.Command("ptah:config orders --list").AssertSuccessful().AssertOutputContains(month).AssertOutputContains(status)
+	client.Command("ptah:config orders --list").AssertSuccessful().AssertOutputContains(month).AssertOutputContains(donut).AssertOutputContains(status)
 	for _, wrong := range []string{"x", "x:type=pie:group_by=a", "x y:type=breakdown:group_by=a", "x:type=breakdown", "x:type=breakdown:group_by=a.b.c", "x:type=breakdown:group_by=a;b",
-		"x:type=trend:aggregate=sum", "x:type=trend:aggregate=max:field=a", "x:type=trend:group=year", "x:type=trend:days=900", "x:type=trend:days=ten", "x:type=trend:date_field=a.b", "x:type=trend:format=hex", "x:type=trend:color=pink"} {
+		"x:type=trend:aggregate=sum", "x:type=trend:aggregate=max:field=a", "x:type=trend:group=year", "x:type=trend:days=900", "x:type=trend:days=ten", "x:type=trend:date_field=a.b", "x:type=trend:format=hex", "x:type=trend:color=pink",
+		"x:type=trend:style=donut", "x:type=breakdown:group_by=a:style=line", "x:type=breakdown:group_by=a:style=donut:aggregate=avg:field=b"} {
 		client.Command(`ptah:config orders --chart="` + wrong + `"`).AssertFailed()
 	}
 	configure(t, client, "orders", "", strings.Replace(ordersConfig, `"bulkActions"`, `"charts": [{"key": "z"}], "bulkActions"`, 1))

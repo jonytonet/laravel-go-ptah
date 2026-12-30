@@ -29,6 +29,7 @@ import (
 
 type listingChart struct {
 	key    string
+	style  string
 	widget Widget
 	// name and kind are the column a bar filters by: the date, or the group.
 	name, kind string
@@ -38,13 +39,15 @@ type listingChart struct {
 }
 
 var (
-	chartTypes      = []string{"trend", "breakdown"}
+	chartTypes = []string{"trend", "breakdown"}
+	// chartStyles is how each type can be drawn; the first is the default.
+	chartStyles     = map[string][]string{"trend": {"bar", "line", "area"}, "breakdown": {"bar", "donut"}}
 	chartAggregates = []string{"count", "sum", "avg"}
 	chartGroups     = []string{"day", "week", "month"}
 	chartFormats    = []string{"number", "money", "percent"}
 	chartColors     = []string{"primary", "success", "danger", "warn"}
 	// chartOptions are the options of a line, in the order it writes them.
-	chartOptions = []string{"type", "label", "aggregate", "field", "format", "date_field", "group", "days", "group_by", "limit", "color", "labels"}
+	chartOptions = []string{"type", "style", "label", "aggregate", "field", "format", "date_field", "group", "days", "group_by", "limit", "color", "labels"}
 	moment       = regexp.MustCompile(`^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d)(:\d\d)(?:\.(\d+))?(?:Z|[+-]\d\d(?::?\d\d)?)?)?$`)
 	allDigits    = regexp.MustCompile(`^\d{1,9}$`)
 )
@@ -85,6 +88,13 @@ func chartProblem(item any) string {
 	kind, _ := chart["type"].(string)
 	if !slices.Contains(chartTypes, kind) {
 		return "the type is not one of " + strings.Join(chartTypes, ", ")
+	}
+	style, _ := chart["style"].(string)
+	if known := chartStyles[kind]; chart["style"] != nil && !slices.Contains(known, style) {
+		return "the style of a " + kind + " is not one of " + strings.Join(known, ", ")
+	}
+	if style == "donut" && chart["aggregate"] == "avg" {
+		return "a donut takes count or sum: averages do not add up to a whole"
 	}
 	for _, x := range []struct {
 		name  string
@@ -153,7 +163,7 @@ func (e *engine) readCharts(ctx context.Context) error {
 }
 
 func (e *engine) readChart(ctx context.Context, raw map[string]any) (*listingChart, error) {
-	c := &listingChart{key: textAt(raw, "key"), widget: Widget{
+	c := &listingChart{key: textAt(raw, "key"), style: textOr(raw, "style", "bar"), widget: Widget{
 		Type: textAt(raw, "type"), Label: strings.TrimSpace(textAt(raw, "label")), Aggregate: textAt(raw, "aggregate"),
 		Format: textAt(raw, "format"), Color: textAt(raw, "color"), Group: textAt(raw, "group"),
 		Days: int(floatOf(raw["days"])), Limit: int(floatOf(raw["limit"])),
@@ -347,7 +357,7 @@ func (e *engine) chartData(ctx context.Context, c *listingChart, debug bool) obj
 			data, err = e.app.breakdownOf(ctx, s, &c.widget)
 		}
 	}
-	out := object{"key": c.key, "type": c.widget.Type, "label": c.widget.Label, "color": firstFilled(c.widget.Color, "primary"), "error": nil, "selected": nil}
+	out := object{"key": c.key, "type": c.widget.Type, "style": c.style, "label": c.widget.Label, "color": firstFilled(c.widget.Color, "primary"), "error": nil, "selected": nil}
 	if err != nil {
 		slog.WarnContext(ctx, "ptah: a chart of a listing failed", "screen", e.screen.key, "chart", c.key, "error", err)
 		message := e.app.t("dashboard_widget_error")
@@ -402,7 +412,7 @@ func momentOf(text string) (value, label string) {
 func (e *engine) chartSchema() []any {
 	var out []any
 	for _, c := range e.charts {
-		out = append(out, object{"key": c.key, "type": c.widget.Type, "label": c.widget.Label})
+		out = append(out, object{"key": c.key, "type": c.widget.Type, "style": c.style, "label": c.widget.Label})
 	}
 	return out
 }
