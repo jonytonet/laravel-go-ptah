@@ -8,6 +8,15 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+### Added
+
+- **The cards of `/ptah-health` open** (`@ptah-ui/kit` 0.7.0): the reason, since when, what to do, the jobs and deliveries that
+  failed with their error, what happened in each half hour, and the problems of the last 30 days. Until now the reason of
+  a problem was gone when it was over. A new migration creates `ptah_health_events`: run `migrate`.
+- `health.Help(name, text)` says what to do about a check. A panel of any plugin opens its cards with `Panel.Detail` and
+  `Panel.RunCard`.
+- Passwords and tokens in the error of a health check are hidden, on the screen and in the notices.
+
 ### Documentation
 
 - Where to add a plugin after `ptah:install`: `Package` in `screens/screens.go`.

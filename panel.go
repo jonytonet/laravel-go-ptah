@@ -20,6 +20,12 @@ type Panel struct {
 	// use it, and ctx does not end when the person leaves the page.
 	Action string
 	Run    func(ctx context.Context) error
+	// Detail returns what a click on a card opens, or nil when there is no such
+	// card. Without it the cards do not open.
+	Detail func(ctx context.Context, card string) (*PanelDetail, error)
+	// RunCard runs one card, for the ones whose detail says Runs. ctx does not
+	// end when the person leaves the page.
+	RunCard func(ctx context.Context, card string) error
 	// Refresh is how often an open page asks again: every minute by default, and
 	// never when it is negative.
 	Refresh time.Duration
@@ -73,6 +79,37 @@ func (s *Screen) Panel(panel Panel) *Screen {
 	return s.Component("Ptah/Panel")
 }
 
+// PanelDetail is what a click on a card opens.
+type PanelDetail struct {
+	Card PanelCard
+	// Help says what to do.
+	Help  string
+	Lists []PanelList
+	// Events are the times it had a problem in the last Days, from the newest.
+	Events []PanelEvent
+	Days   int
+	// Runs offers a button that calls [Panel.RunCard].
+	Runs bool
+}
+
+// PanelList is a list of a detail, such as the jobs that failed.
+type PanelList struct {
+	Title string
+	Items []PanelItem
+}
+
+// PanelItem is a line of a list. Detail is technical, such as an error.
+type PanelItem struct {
+	Title, Detail string
+	At            time.Time
+}
+
+// PanelEvent is a time with a problem. To is zero while it goes on.
+type PanelEvent struct {
+	From, To     time.Time
+	Text, Detail string
+}
+
 func panelTime(at time.Time) any {
 	if at.IsZero() {
 		return nil
@@ -82,19 +119,40 @@ func panelTime(at time.Time) any {
 
 func (x *Panel) runs() bool { return x.Run != nil && x.Action != "" }
 
+func (c PanelCard) payload() object {
+	marks := []any{}
+	for _, m := range c.History {
+		marks = append(marks, object{"from": panelTime(m.From), "to": panelTime(m.To), "tone": m.Tone, "text": m.Text})
+	}
+	return object{
+		"key": c.Key, "label": c.Label, "tone": c.Tone, "icon": c.Icon, "value": c.Value, "text": c.Text, "since": panelTime(c.Since), "history": marks,
+	}
+}
+
+func (d *PanelDetail) payload(runs bool) object {
+	lists, events := []any{}, []any{}
+	for _, l := range d.Lists {
+		items := []any{}
+		for _, i := range l.Items {
+			items = append(items, object{"title": i.Title, "detail": i.Detail, "at": panelTime(i.At)})
+		}
+		lists = append(lists, object{"title": l.Title, "items": items})
+	}
+	for _, e := range d.Events {
+		events = append(events, object{"from": panelTime(e.From), "to": panelTime(e.To), "text": e.Text, "detail": e.Detail})
+	}
+	return object{"data": object{"card": d.Card.payload(), "help": d.Help, "lists": lists, "events": events, "days": d.Days, "runs": runs && d.Runs}}
+}
+
 // payload is the panel as the kit reads it.
 func (x *Panel) payload(view PanelView) object {
 	cards := []any{}
 	for _, c := range view.Cards {
-		marks := []any{}
-		for _, m := range c.History {
-			marks = append(marks, object{"from": panelTime(m.From), "to": panelTime(m.To), "tone": m.Tone, "text": m.Text})
-		}
-		cards = append(cards, object{
-			"key": c.Key, "label": c.Label, "tone": c.Tone, "icon": c.Icon, "value": c.Value, "text": c.Text, "since": panelTime(c.Since), "history": marks,
-		})
+		cards = append(cards, c.payload())
 	}
-	out := object{"title": view.Title, "tone": view.Tone, "checked_at": panelTime(view.CheckedAt), "poll_ms": nil, "action": nil, "cards": cards}
+	out := object{
+		"title": view.Title, "tone": view.Tone, "checked_at": panelTime(view.CheckedAt), "poll_ms": nil, "action": nil, "details": x.Detail != nil, "cards": cards,
+	}
 	if x.Refresh >= 0 {
 		out["poll_ms"] = cmp.Or(x.Refresh, time.Minute).Milliseconds()
 	}
@@ -134,6 +192,44 @@ func (p *Ptah) runPanel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return p.showPanel(r)
+}
+
+// readCard is the detail of the card of the address.
+func (p *Ptah) readCard(r *web.Request) (*Panel, *PanelDetail, error) {
+	panel, err := p.readPanel(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	if panel.Detail == nil {
+		return nil, nil, notFound()
+	}
+	detail, err := panel.Detail(r, r.PathValue("card"))
+	if err == nil && detail == nil {
+		err = notFound()
+	}
+	return panel, detail, err
+}
+
+func (p *Ptah) showPanelCard(r *web.Request) *web.Response {
+	panel, detail, err := p.readCard(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return sendAdmin(detail.payload(panel.RunCard != nil), nil)
+}
+
+func (p *Ptah) runPanelCard(r *web.Request) *web.Response {
+	panel, detail, err := p.readCard(r)
+	if err == nil && (panel.RunCard == nil || !detail.Runs) {
+		err = notFound()
+	}
+	if err == nil {
+		err = panel.RunCard(context.WithoutCancel(r), r.PathValue("card"))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	return p.showPanelCard(r)
 }
 
 func (p *Ptah) hasPanels() bool {

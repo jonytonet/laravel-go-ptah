@@ -66,6 +66,8 @@ func (p *Ptah) moduleRoutes(route *routing.Router) {
 	if p.hasPanels() {
 		route.Get("/ptah/api/panels/{screen}", p.showPanel)
 		route.Post("/ptah/api/panels/{screen}/run", p.runPanel)
+		route.Get("/ptah/api/panels/{screen}/cards/{card}", p.showPanelCard)
+		route.Post("/ptah/api/panels/{screen}/cards/{card}/run", p.runPanelCard)
 	}
 	route.Get("/ptah/api/notifications", p.showNotifications)
 	route.Post("/ptah/api/notifications/read-all", p.readNotifications)

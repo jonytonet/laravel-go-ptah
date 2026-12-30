@@ -343,6 +343,7 @@ func TestMistakes(t *testing.T) {
 	run := func(context.Context) (string, error) { return "", nil }
 	for want, p := range map[string]*Plugin{
 		`there is no check "disc" to skip`:      New(Skip("disc")),
+		`no check "disc" for a help`:            New(Help("disc", "x")),
 		`there are two checks named "queue"`:    New(Check("queue", "Queue", run)),
 		`the check "My ERP" needs a name`:       New(Check("My ERP", "ERP", run)),
 		`the check "erp" needs a name in lower`: New(Check("erp", "ERP", nil)),

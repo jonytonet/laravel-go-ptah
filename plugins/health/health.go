@@ -38,6 +38,7 @@ import (
 const (
 	checksTable  = "ptah_health_checks"
 	historyTable = "ptah_health_history"
+	eventsTable  = "ptah_health_events"
 	messageSize  = 500
 	// late is for how long the schedule may be silent, and a job may wait.
 	late = 10 * time.Minute
@@ -47,6 +48,7 @@ const (
 type Plugin struct {
 	checks     []check
 	skipped    []string
+	helps      map[string]string
 	portuguese bool
 	err        error
 }
@@ -92,6 +94,17 @@ func Skip(names ...string) Option {
 	return func(p *Plugin) { p.skipped = append(p.skipped, names...) }
 }
 
+// Help is what the detail of a check says to do about its problem. It is for the
+// checks of the application, and also replaces the text of one of the plugin.
+func Help(name, text string) Option {
+	return func(p *Plugin) {
+		if p.helps == nil {
+			p.helps = map[string]string{}
+		}
+		p.helps[name] = text
+	}
+}
+
 // New returns the plugin.
 func New(options ...Option) *Plugin {
 	p := &Plugin{}
@@ -128,20 +141,28 @@ func (p *Plugin) Register(r *ptah.Registry) error {
 		}
 		known = append(known, c.name)
 	}
+	for name := range p.helps {
+		if !slices.Contains(known, name) {
+			return fmt.Errorf("health: there is no check %q for a help", name)
+		}
+	}
 	if p.err != nil {
 		return p.err
 	}
 
 	app := r.App()
 	app.Services(p)
-	app.Migrations(migration)
+	app.Migrations(migration, eventsMigration)
 	app.Commands(&command{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Command("ptah:health", "--scheduled").EveryFiveMinutes()
 	})
 	r.Screens(ptah.NewScreen("ptah-health", checksTable).Page("/ptah-health").Label(p.title()).Icon("bx bx-pulse").
 		Gate(administrators{p}).DefaultConfig(p.config()).
-		Panel(ptah.Panel{Show: p.panel, Action: p.say("Check now", "Verificar agora"), Run: func(ctx context.Context) error { return p.store(ctx, p.all(ctx)) }}))
+		Panel(ptah.Panel{
+			Show: p.panel, Detail: p.detail, RunCard: p.runOne,
+			Action: p.say("Check now", "Verificar agora"), Run: func(ctx context.Context) error { return p.store(ctx, p.all(ctx)) },
+		}))
 	r.Widgets(ptah.Widget{
 		Label: p.say("Health: problems", "Saúde: problemas"), Link: "/ptah-health", Cache: -1, Gate: administrators{p}, Stat: p.problems,
 	})
@@ -192,6 +213,21 @@ var migration = db.Migration{Name: "2026_12_29_110000_create_ptah_health_checks_
 	})
 }}
 
+var eventsMigration = db.Migration{Name: "2026_12_30_100000_create_ptah_health_events_table", Run: func(ctx context.Context) error {
+	if exists, err := schema.HasTable(ctx, eventsTable); exists || err != nil {
+		return err
+	}
+	return schema.Create(ctx, eventsTable, func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name").Length(60)
+		table.Timestamp("started_at")
+		table.Timestamp("ended_at").Nullable().Index()
+		table.Text("message").Nullable()
+		table.Text("detail").Nullable()
+		table.Unique("name", "started_at")
+	})
+}}
+
 type object = map[string]any
 
 func (p *Plugin) config() object {
@@ -226,7 +262,9 @@ func (row) TableName() string { return checksTable }
 // result is the answer of a check.
 type result struct {
 	name, label, value, message string
-	problem                     bool
+	// detail is the technical error, for the screen.
+	detail  string
+	problem bool
 }
 
 func (r result) status() string {
@@ -248,7 +286,7 @@ func (p *Plugin) look(ctx context.Context, c check, own bool) (out result) {
 	defer cancel()
 	out = result{name: c.name, label: c.label}
 	wrong := func(err error) {
-		out.problem, out.message = true, err.Error()
+		out.problem, out.message = true, safe(err.Error())
 		if errors.Is(err, context.DeadlineExceeded) {
 			out.message = p.say("It did not finish in 10 seconds.", "Não terminou em 10 segundos.")
 			return
@@ -256,6 +294,7 @@ func (p *Plugin) look(ctx context.Context, c check, own bool) (out result) {
 		if _, known := errors.AsType[problem](err); own && !known {
 			slog.WarnContext(ctx, "ptah: a health check failed", "check", c.name, "error", err)
 			out.message = p.say("It could not be checked. The log says why.", "Não foi possível verificar. O motivo está no log.")
+			out.detail = firstLine(err.Error())
 		}
 	}
 	defer func() {
@@ -323,8 +362,9 @@ func (p *Plugin) silent(ctx context.Context) error {
 	if err != nil || changed == 0 {
 		return err
 	}
-	p.tell(ctx, result{name: "schedule", label: p.scheduleLabel(), message: message, problem: true})
-	return nil
+	stopped := result{name: "schedule", label: p.scheduleLabel(), message: message, problem: true}
+	p.tell(ctx, stopped)
+	return p.note(ctx, stopped, now)
 }
 
 // problems is the number of the card.
@@ -352,31 +392,8 @@ func (p *Plugin) store(ctx context.Context, results []result) error {
 		if r.name != "schedule" {
 			names = append(names, r.name)
 		}
-		values := db.Values{"label": r.label, "value": r.value, "message": r.message, "checked_at": now}
-		i := slices.IndexFunc(stored, func(s row) bool { return s.Name == r.name })
-		if i < 0 {
-			added, err := db.Table(checksTable).InsertOrIgnore(ctx, db.Values{
-				"name": r.name, "label": r.label, "status": r.status(), "value": r.value, "message": r.message, "checked_at": now, "changed_at": now,
-			})
-			if err != nil {
-				return err
-			}
-			if added > 0 && r.problem {
-				p.tell(ctx, r)
-			}
-			continue
-		}
-		// Of two runs at the same time, only one sees the status change.
-		changed, err := db.Table(checksTable).WhereEq("name", r.name).Where("status", "<>", r.status()).Update(ctx, db.Values{"status": r.status(), "changed_at": now})
-		if err != nil {
+		if err := p.keep(ctx, r, stored, now); err != nil {
 			return err
-		}
-		if _, err := db.Table(checksTable).WhereEq("name", r.name).Update(ctx, values); err != nil {
-			return err
-		}
-		// The first run of the schedule is not news.
-		if changed > 0 && (r.problem || stored[i].CheckedAt != nil) {
-			p.tell(ctx, r)
 		}
 	}
 	if err := p.remember(ctx, results); err != nil {
@@ -385,12 +402,46 @@ func (p *Plugin) store(ctx context.Context, results []result) error {
 	// The checks that are gone.
 	for _, s := range stored {
 		if !slices.Contains(names, s.Name) {
-			if _, err := db.Table(checksTable).WhereEq("id", s.ID).Delete(ctx); err != nil {
-				return err
+			for _, table := range []string{checksTable, eventsTable} {
+				if _, err := db.Table(table).WhereEq("name", s.Name).Delete(ctx); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	return nil
+	_, err = db.Table(eventsTable).WhereLt("ended_at", now.AddDate(0, 0, -eventDays)).Delete(ctx)
+	return err
+}
+
+// keep stores the result of a check.
+func (p *Plugin) keep(ctx context.Context, r result, stored []row, now time.Time) error {
+	values := db.Values{"label": r.label, "value": r.value, "message": r.message, "checked_at": now}
+	i := slices.IndexFunc(stored, func(s row) bool { return s.Name == r.name })
+	if i < 0 {
+		added, err := db.Table(checksTable).InsertOrIgnore(ctx, db.Values{
+			"name": r.name, "label": r.label, "status": r.status(), "value": r.value, "message": r.message, "checked_at": now, "changed_at": now,
+		})
+		if err != nil {
+			return err
+		}
+		if added > 0 && r.problem {
+			p.tell(ctx, r)
+		}
+		return p.note(ctx, r, now)
+	}
+	// Of two runs at the same time, only one sees the status change.
+	changed, err := db.Table(checksTable).WhereEq("name", r.name).Where("status", "<>", r.status()).Update(ctx, db.Values{"status": r.status(), "changed_at": now})
+	if err != nil {
+		return err
+	}
+	if _, err := db.Table(checksTable).WhereEq("name", r.name).Update(ctx, values); err != nil {
+		return err
+	}
+	// The first run of the schedule is not news.
+	if changed > 0 && (r.problem || stored[i].CheckedAt != nil) {
+		p.tell(ctx, r)
+	}
+	return p.note(ctx, r, now)
 }
 
 func (p *Plugin) tell(ctx context.Context, r result) {
