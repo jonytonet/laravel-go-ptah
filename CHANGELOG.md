@@ -17,6 +17,15 @@ API; a patch release only fixes.
   `Panel.RunCard`.
 - Passwords and tokens in the error of a health check are hidden, on the screen and in the notices.
 
+- **Charts over the listing.** `charts` in the config of a screen draws bars per day, week, or month (`trend`), or per value
+  of a column (`breakdown`), with a count, a sum, or an average. A click on a bar filters the listing and the other
+  charts. `--chart=` in `ptah:config`, a field in the visual editor, and `GET /ptah/api/crud/{screen}/charts`.
+
+### Fixed
+
+- **A `breakdown` of the dashboard over a true or false column** showed the false rows as "No value".
+- Two bars of a `breakdown` with the same value could change places at each visit.
+
 ### Documentation
 
 - Where to add a plugin after `ptah:install`: `Package` in `screens/screens.go`.

@@ -89,6 +89,20 @@ type widgetSource struct {
 	table, from string
 	catalog     *catalog
 	where       []fragment
+	// listing is a query of a screen: each bar brings the filter a click sends.
+	listing bool
+	// cents are sums to divide by 100.
+	cents bool
+	// group is the column of a breakdown, once known.
+	group string
+}
+
+// sumOf is the sum of a row of amounts.
+func (s *widgetSource) sumOf(row Record) float64 {
+	if s.cents {
+		return floatOf(row["s"]) / 100
+	}
+	return floatOf(row["s"])
 }
 
 func (s *widgetSource) column(name string) (string, error) {
@@ -276,6 +290,14 @@ func (p *Ptah) statWidget(ctx context.Context, w *Widget, company int64, today t
 }
 
 func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today time.Time) (object, error) {
+	s, err := w.source(ctx, company)
+	if err != nil {
+		return nil, err
+	}
+	return p.trendOf(ctx, s, w, today)
+}
+
+func (p *Ptah) trendOf(ctx context.Context, s *widgetSource, w *Widget, today time.Time) (object, error) {
 	group, days := firstFilled(w.Group, "day"), 30
 	if w.Days != 0 {
 		days = w.Days
@@ -298,10 +320,6 @@ func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today 
 		return nil, wrongWidget("Unknown group %q (day, week, month).", group)
 	}
 
-	s, err := w.source(ctx, company)
-	if err != nil {
-		return nil, err
-	}
 	amounts, err := w.amounts(s)
 	if err != nil {
 		return nil, err
@@ -328,7 +346,7 @@ func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today 
 	var sum float64
 	for _, row := range rows {
 		at, _ := parseDate(textAt(row, "day"))
-		n, amount := intValue(row["n"]), floatOf(row["s"])
+		n, amount := intValue(row["n"]), s.sumOf(row)
 		counts[bucket(at)] += n
 		sums[bucket(at)] += amount
 		count, sum = count+n, sum+amount
@@ -337,9 +355,13 @@ func (p *Ptah) trendWidget(ctx context.Context, w *Widget, company int64, today 
 	for at := from; !at.After(today); at = step(at) {
 		value := w.fold(counts[at], sums[at])
 		highest = max(highest, floatOf(value))
-		points = append(points, object{
+		point := object{
 			"date": at.Format(time.DateOnly), "label": at.Format(layout), "count": counts[at], "value": value, "display": p.widgetNumber(value, w.Format),
-		})
+		}
+		if s.listing {
+			point["filter"] = "=" + at.Format(time.DateOnly)
+		}
+		points = append(points, point)
 	}
 	total := w.fold(count, sum)
 	return object{"points": points, "total": total, "display_total": p.widgetNumber(total, w.Format), "max": wholeOr(highest), "group": group}, nil
@@ -383,20 +405,24 @@ func (p *Ptah) breakdownWidget(ctx context.Context, w *Widget, company int64, to
 	if err := p.inPeriod(ctx, s, w, today); err != nil {
 		return nil, err
 	}
+	if s.group, err = s.groupColumn(ctx, w.GroupBy); err != nil {
+		return nil, err
+	}
+	return p.breakdownOf(ctx, s, w)
+}
+
+func (p *Ptah) breakdownOf(ctx context.Context, s *widgetSource, w *Widget) (object, error) {
 	amounts, err := w.amounts(s)
 	if err != nil {
 		return nil, err
 	}
-	group, err := s.groupColumn(ctx, w.GroupBy)
-	if err != nil {
-		return nil, err
-	}
+	group := s.group
 	order := "count(*)"
 	if w.Aggregate == "sum" || w.Aggregate == "avg" {
 		field, _ := s.column(w.Field)
 		order = w.Aggregate + "(" + quote(field) + ")"
 	}
-	rows, err := selectRecords(ctx, s.query(group+" as g, "+amounts, " group by "+group+" order by "+order+" desc limit ?", w.limit(20)))
+	rows, err := selectRecords(ctx, s.query(group+" as g, "+amounts, " group by "+group+" order by "+order+" desc, "+group+" asc limit ?", w.limit(20)))
 	if err != nil {
 		return nil, err
 	}
@@ -412,21 +438,32 @@ func (p *Ptah) breakdownWidget(ctx context.Context, w *Widget, company int64, to
 		items = append(items, item)
 		return item
 	}
-	count, sum := intValue(totals["n"]), floatOf(totals["s"])
+	count, sum := intValue(totals["n"]), s.sumOf(totals)
 	restCount, restSum := count, sum
 	for _, row := range rows {
-		label := phpString(row["g"])
+		value := phpString(row["g"])
+		if row["g"] == false {
+			value = "0"
+		}
+		label := value
 		if label == "" {
 			label = p.t("dashboard_no_value")
 		} else if named, ok := w.Labels[label]; ok {
 			label = named
 		}
-		n, amount := intValue(row["n"]), floatOf(row["s"])
-		add(label, n, amount)
+		n, amount := intValue(row["n"]), s.sumOf(row)
+		if item := add(label, n, amount); s.listing && row["g"] == nil {
+			item["filter"] = "null"
+		} else if s.listing {
+			item["filter"] = "=" + value
+		}
 		restCount, restSum = restCount-n, restSum-amount
 	}
 	if restCount > 0 {
-		add(p.t("dashboard_others"), restCount, restSum)["others"] = true
+		others := add(p.t("dashboard_others"), restCount, restSum)
+		if others["others"] = true; s.listing {
+			others["filter"] = nil
+		}
 	}
 	total := w.fold(count, sum)
 	return object{"items": items, "total": total, "display_total": p.widgetNumber(total, w.Format), "max": wholeOr(highest)}, nil

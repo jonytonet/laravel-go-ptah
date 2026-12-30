@@ -175,6 +175,7 @@ func (e *engine) filteredQuery(ctx context.Context) (query, error) {
 		return q, err
 	}
 	q.where = append(append(q.where, links...), e.quickDateCondition(ctx))
+	q.where = append(q.where, e.chartConditions()...)
 	return q, nil
 }
 

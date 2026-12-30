@@ -204,6 +204,12 @@ func (a *audit) handlers() {
 			a.say(levelError, "tab not shown", "'"+firstFilled(key, "?")+"'", "%s", problem)
 		}
 	}
+	for _, chart := range asList(a.config["charts"]) {
+		if problem := chartProblem(chart); problem != "" {
+			key, _ := at(chart, "key").(string)
+			a.say(levelError, "chart not shown", "'"+firstFilled(key, "?")+"'", "%s", problem)
+		}
+	}
 	for _, item := range itemsOf(a.config["bulkActions"]) {
 		if handler, _, ok := strings.Cut(textAt(item, "method"), "@"); ok && a.p.bulk[handler] == nil && a.p.bulk[shortClass(handler)] == nil {
 			a.say(levelError, "bulk action without a handler", "'"+firstFilled(textAt(item, "action"), "?")+"'", "'%s' was not registered with Ptah.BulkHandler, so the action does nothing", handler)

@@ -43,6 +43,9 @@ func (e *engine) schema() object {
 	if tabs := e.tabSchema(); tabs != nil {
 		out["tabs"] = tabs
 	}
+	if charts := e.chartSchema(); charts != nil {
+		out["charts"] = charts
+	}
 	return out
 }
 

@@ -22,7 +22,7 @@ func configCommands() []laravel.Command {
 }
 
 // configSections are the parts of a config that --only and --skip name.
-var configSections = []string{"columns", "actions", "filters", "styles", "joins", "tabs", "general", "permissions"}
+var configSections = []string{"columns", "actions", "filters", "styles", "joins", "tabs", "charts", "general", "permissions"}
 
 // chosenSections are the sections to work on. Without --only and --skip, all.
 func chosenSections(only, skip []string) ([]string, error) {
@@ -139,6 +139,9 @@ func (d *configDraft) summarize(c *console.Console) {
 	if tabs := asList(d.config["tabs"]); len(tabs) > 0 {
 		c.Linef("- Tabs: %d", len(tabs))
 	}
+	if charts := asList(d.config["charts"]); len(charts) > 0 {
+		c.Linef("- Charts: %d", len(charts))
+	}
 	c.NewLine()
 }
 
@@ -150,10 +153,10 @@ func (r *repeated) Set(value string) error { *r = append(*r, value); return nil 
 
 // configScreen is ptah:config.
 type configScreen struct {
-	columns, actions, filters, styles, joins, tabs, settings, permissions repeated
-	only, skip                                                            repeated
-	list, reset, force, dryRun, nonInteractive                            bool
-	importFile, exportFile, route                                         string
+	columns, actions, filters, styles, joins, tabs, charts, settings, permissions repeated
+	only, skip                                                                    repeated
+	list, reset, force, dryRun, nonInteractive                                    bool
+	importFile, exportFile, route                                                 string
 }
 
 func (*configScreen) Name() string { return "ptah:config" }
@@ -172,6 +175,7 @@ func (s *configScreen) Flags(flags *flag.FlagSet) {
 	flags.Var(&s.styles, "style", "Add a row style: `field:condition:value:css`")
 	flags.Var(&s.joins, "join", "Add a JOIN: `type:table:first=second[:select=column:alias]`")
 	flags.Var(&s.tabs, "tab", "Add or replace a tab over the listing: `key:label=Label:color=danger:where=field = value;other IN a,b`")
+	flags.Var(&s.charts, "chart", "Add or replace a chart over the listing: `key:type=breakdown:label=Label:group_by=field`, or key:type=trend:aggregate=sum:field=total:group=month:days=365")
 	flags.Var(&s.settings, "set", "Change a setting: `key=value`")
 	flags.Var(&s.permissions, "permission", "Change a permission: `action=ability`")
 	flags.BoolVar(&s.list, "list", false, "Show the config")
@@ -236,7 +240,7 @@ func (s *configScreen) Run(ctx context.Context, c *console.Console) error {
 	}
 
 	draft := &configDraft{config: config}
-	options := slices.Concat(s.columns, s.actions, s.filters, s.styles, s.joins, s.tabs, s.settings, s.permissions)
+	options := slices.Concat(s.columns, s.actions, s.filters, s.styles, s.joins, s.tabs, s.charts, s.settings, s.permissions)
 	if s.nonInteractive || len(options) > 0 {
 		c.Infof("Changing the config of %s...", table)
 		if err := s.apply(c, draft, sections); err != nil {
@@ -387,18 +391,29 @@ func (s *configScreen) apply(c *console.Console, draft *configDraft, sections []
 		}
 		return err
 	})
-	// The same key again replaces the tab.
+	// The same key again replaces the tab, or the chart.
+	keyed := func(section string, item map[string]any) {
+		items := asList(draft.config[section])
+		if i := slices.IndexFunc(items, func(old any) bool { return textAt(old, "key") == item["key"] }); i >= 0 {
+			items[i] = item
+		} else {
+			draft.config[section] = append(items, item)
+		}
+	}
 	each("tabs", s.tabs, func(option string) error {
 		tab := parseTab(option)
 		if problem := tabProblem(tab); problem != "" {
 			return fmt.Errorf("--tab %q: %s", option, problem)
 		}
-		tabs := asList(draft.config["tabs"])
-		if i := slices.IndexFunc(tabs, func(t any) bool { return textAt(t, "key") == tab["key"] }); i >= 0 {
-			tabs[i] = tab
-		} else {
-			draft.config["tabs"] = append(tabs, tab)
+		keyed("tabs", tab)
+		return nil
+	})
+	each("charts", s.charts, func(option string) error {
+		chart := parseChart(option)
+		if problem := chartProblem(chart); problem != "" {
+			return fmt.Errorf("--chart %q: %s", option, problem)
 		}
+		keyed("charts", chart)
 		return nil
 	})
 	each("general", s.settings, func(option string) error {

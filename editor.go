@@ -20,7 +20,7 @@ var editorSettings = []struct {
 	name  string
 	value any
 }{
-	{"displayName", ""}, {"displayNameSingular", ""}, {"displayNameGender", "m"}, {"configLinkLinha", ""}, {"urlFiltersTitle", ""}, {"tabsText", ""},
+	{"displayName", ""}, {"displayNameSingular", ""}, {"displayNameGender", "m"}, {"configLinkLinha", ""}, {"urlFiltersTitle", ""}, {"tabsText", ""}, {"chartsText", ""},
 	{"tableClass", ""}, {"theadClass", ""}, {"uiCompactMode", false}, {"uiStickyHeader", true}, {"uiCopyCell", true},
 	{"groupBy", ""}, {"groupBreak", ""}, {"groupBreakPeriod", ""}, {"detailModel", ""}, {"detailForeignKey", ""}, {"detailTitle", ""},
 	{"cacheEnabled", true}, {"cacheTtl", int64(300)},
@@ -190,6 +190,7 @@ func (ed *editor) load(cfg map[string]any) {
 	title, _ := cfg["urlFiltersTitle"].(string)
 	set("urlFiltersTitle", title)
 	set("tabsText", tabsText(cfg["tabs"]))
+	set("chartsText", chartsText(cfg["charts"]))
 	set("groupBreakPeriod", oneOf(plainText(cfg, "groupBreakPeriod"), breakPeriods))
 
 	imports := asMap(cfg["importConfig"])
@@ -703,6 +704,9 @@ func (ed *editor) build(existing map[string]any) map[string]any {
 	// A text nobody touched keeps what is stored, whatever it cannot say of it.
 	if text := strings.TrimSpace(ed.text("tabsText")); text != strings.TrimSpace(tabsText(existing["tabs"])) {
 		out["tabs"] = parseTabs(text)
+	}
+	if text := strings.TrimSpace(ed.text("chartsText")); text != strings.TrimSpace(chartsText(existing["charts"])) {
+		out["charts"] = parseCharts(text)
 	}
 	out["crud"] = orElse(existing["crud"], ed.entity)
 	out["groupBy"], out["groupBreak"] = orNull(ed.text("groupBy")), orNull(ed.text("groupBreak"))

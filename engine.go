@@ -61,10 +61,14 @@ type engine struct {
 	quickDateColumn string
 	trashed         bool
 	// tab is the key of the active tab, empty for all of them.
-	tab         string
-	tabs        []listingTab
-	advanced    []any
-	linkFilters map[string]any
+	tab  string
+	tabs []listingTab
+	// chartFilters are the bars that are on, by the key of the chart.
+	charts       []listingChart
+	chartFilters map[string]string
+	withoutChart string
+	advanced     []any
+	linkFilters  map[string]any
 
 	// The preferences.
 	columns     map[string]any
@@ -75,6 +79,7 @@ type engine struct {
 	viewMode         string
 	viewDensity      string
 	actionsCollapsed bool
+	chartsHidden     bool
 	savedFilters     ordered
 	searchHistory    []string
 	filterLabels     map[string]any
@@ -273,6 +278,9 @@ func (e *engine) start(ctx context.Context, restore bool) error {
 	if err := e.readTabs(ctx); err != nil {
 		return err
 	}
+	if err := e.readCharts(ctx); err != nil {
+		return err
+	}
 	if !restore {
 		e.clearState()
 	}
@@ -286,6 +294,7 @@ func (e *engine) clearState() {
 	e.search, e.quickDate, e.trashed, e.advanced, e.page = "", "", false, nil, 1
 	e.filters, e.operators = map[string]any{}, map[string]any{}
 	e.dateRanges, e.dateOperators = map[string]any{}, map[string]any{}
+	e.chartFilters = map[string]string{}
 }
 
 func directionOf(text string) string {
@@ -343,6 +352,9 @@ func (e *engine) apply(ctx context.Context, input map[string]any) error {
 	}
 	if v, ok := input["tab"].(string); ok && v != e.tab {
 		e.selectTab(v)
+	}
+	if sent("charts") {
+		e.setCharts(objectAt(input, "charts"))
 	}
 	if truthyFilter(input["trashed"]) && !e.trashed && e.cfg.allows("restore") {
 		e.trashed, e.page = true, 1
@@ -454,6 +466,9 @@ func (e *engine) state() object {
 	}
 	if len(e.tabs) > 0 {
 		out["tab"] = e.tab
+	}
+	if len(e.charts) > 0 {
+		out["charts"] = e.chartFilters
 	}
 	return out
 }

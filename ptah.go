@@ -270,6 +270,7 @@ func (p *Ptah) routes(route *routing.Router) {
 		route.Post("/columns/reset", p.resetColumns)
 		route.Post("/bulk", p.runBulk)
 		route.Post("/compare", p.compareRecords)
+		route.Get("/charts", p.showCharts)
 		route.Get("/lookup/{field}", p.lookupOptions)
 		route.Post("/lookup/{field}", p.lookupOptions)
 		route.Get("/filters/meta", p.filtersMeta)

@@ -140,10 +140,10 @@ func TestSectionsAndNames(t *testing.T) {
 	if got, _ := chosenSections([]string{"actions,columns"}, nil); strings.Join(got, " ") != "columns actions" {
 		t.Errorf("only: %s", got)
 	}
-	if got, _ := chosenSections(nil, []string{"general", "permissions"}); len(got) != 6 {
+	if got, _ := chosenSections(nil, []string{"general", "permissions"}); len(got) != 7 {
 		t.Errorf("skip: %s", got)
 	}
-	if got, _ := chosenSections(nil, nil); len(got) != 8 {
+	if got, _ := chosenSections(nil, nil); len(got) != 9 {
 		t.Errorf("all: %s", got)
 	}
 	if _, err := chosenSections([]string{"bogus"}, nil); err == nil || !strings.HasPrefix(err.Error(), "Unknown section(s): bogus.") {

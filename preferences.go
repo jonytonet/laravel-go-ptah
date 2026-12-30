@@ -110,6 +110,7 @@ func (e *engine) readPreferences(blob map[string]any, data []byte) {
 	e.perPage = int64(floatAt(asMap(table), "perPage", 25))
 	e.page = max(1, int64(floatAt(asMap(table), "currentPage", 1)))
 	e.actionsCollapsed = !phpEmpty(at(blob, "ui", "actionsCollapsed"))
+	e.chartsHidden = !phpEmpty(at(blob, "ui", "chartsHidden"))
 	e.columnOrder = stringsAt(blob, "columnOrder")
 	e.columnWidths = objectAt(blob, "columnWidths")
 	e.columns = objectAt(blob, "columns")
@@ -151,6 +152,10 @@ func (e *engine) savePreferences(ctx context.Context) error {
 	if e.company != 0 {
 		company = e.company
 	}
+	ui := object{"actionsCollapsed": e.actionsCollapsed}
+	if e.chartsHidden {
+		ui["chartsHidden"] = true
+	}
 	return storePreferences(ctx, e.user, e.preferencesKey, object{
 		"_version": preferencesVersion, "_lastModified": date.Now(ctx).UTC().Format("2006-01-02T15:04:05-07:00"), "company": company,
 		"table": object{"orderBy": e.sort, "direction": e.direction, "perPage": e.perPage, "columns": e.columnOrder, "currentPage": e.page},
@@ -160,7 +165,7 @@ func (e *engine) savePreferences(ctx context.Context) error {
 			"quickDateColumn": e.quickDateColumn, "search": e.search, "sdFilterLabels": e.filterLabels,
 		},
 		"columns": e.columns, "columnWidths": e.columnWidths, "columnOrder": e.columnOrder, "viewMode": e.viewMode,
-		"viewDensity": e.viewDensity, "searchHistory": e.searchHistory, "ui": object{"actionsCollapsed": e.actionsCollapsed},
+		"viewDensity": e.viewDensity, "searchHistory": e.searchHistory, "ui": ui,
 		"advancedSearch": object{"active": len(e.advanced) > 0, "fields": append([]any{}, e.advanced...)}, "export": nil,
 	})
 }
@@ -196,10 +201,14 @@ func (e *engine) preferences() object {
 			order = append(order, field)
 		}
 	}
-	return object{
+	out := object{
 		"columns": columns, "column_order": order, "column_widths": widths, "view_mode": e.viewMode, "view_density": e.viewDensity,
 		"actions_collapsed": e.actionsCollapsed, "saved_filters": e.savedFilters, "search_history": e.searchHistory,
 	}
+	if len(e.charts) > 0 {
+		out["charts_hidden"] = e.chartsHidden
+	}
+	return out
 }
 
 // changePreferences changes only the keys sent.
@@ -227,6 +236,9 @@ func (e *engine) changePreferences(ctx context.Context, input map[string]any) er
 	}
 	if collapsed, ok := input["actions_collapsed"].(bool); ok {
 		e.actionsCollapsed = collapsed
+	}
+	if hidden, ok := input["charts_hidden"].(bool); ok {
+		e.chartsHidden = hidden
 	}
 	if input["clear_search_history"] == true {
 		e.searchHistory = nil

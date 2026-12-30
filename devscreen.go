@@ -219,6 +219,7 @@ func settingsSummary(cfg map[string]any) (out ordered) {
 	put("masterDetail", size(cfg["masterDetail"]))
 	put("bulkActions", size(cfg["bulkActions"]))
 	put("tabs", size(cfg["tabs"]))
+	put("charts", size(cfg["charts"]))
 	put("notifications", size(at(cfg, "notifications", "rules")))
 	return out
 }

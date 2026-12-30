@@ -202,6 +202,15 @@ every key of the config. What Go resolves in another way:
 - **Tabs with a count.** `"tabs": [{"key": "late", "label": "Late", "color": "danger", "filters": [{"field":
   "due", "operator": "<", "value": "{today}"}]}]` puts tabs over the listing: "All 40, Late 3". From the
   command line: `--tab="late:label=Late:color=danger:where=due < {today};status IN open,partial"`.
+- **Charts over the listing.** `"charts": [{"key": "month", "type": "trend", "label": "Revenue", "aggregate": "sum", "field":
+  "total", "format": "money", "date_field": "issued_at", "group": "month", "days": 365}, {"key": "status", "type":
+  "breakdown", "label": "By status", "group_by": "status"}]` draws bars that count what the listing shows, with its
+  search, filters, tab, and permissions. A click on a bar filters the listing and the other charts, and another click takes
+  the filter off. They load after the records, and each person may hide them. `group_by` also takes a column of a
+  `belongsTo` relation (`customer.name`), `limit` says how many bars come before "Others" (5, up to 20), and `labels` names
+  the values. From the command line:
+  `--chart="status:type=breakdown:label=By status:group_by=status:labels=open=Open;paid=Paid"`. A chart over a column the
+  person may not read does not show, and `ptah:config:doctor` says what is wrong with one.
 - **Several related records.** `"colsTipo": "manytomany"` links a record to many others, such as the tags of a
   product: `"colsPivotTable": "product_tag", "colsPivotForeign": "product_id", "colsPivotRelated": "tag_id"`, with
   `colsSDModel` and `colsSDLabel` for the related record.

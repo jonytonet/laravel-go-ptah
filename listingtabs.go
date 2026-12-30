@@ -118,20 +118,23 @@ func tabProblem(item any) string {
 }
 
 // checkTabs refuses a config with a tab that would not show.
-func checkTabs(tabs any) *configError {
+func checkTabs(tabs any) *configError { return checkKeyed(tabs, "Tab", "tabs", tabProblem) }
+
+// checkKeyed asks problemOf about each item, and refuses a repeated key.
+func checkKeyed(items any, what, section string, problemOf func(any) string) *configError {
 	var keys []string
-	for i, tab := range asList(tabs) {
-		key, _ := at(tab, "key").(string)
-		problem := tabProblem(tab)
+	for i, item := range asList(items) {
+		key, _ := at(item, "key").(string)
+		problem := problemOf(item)
 		if problem == "" && slices.Contains(keys, key) {
-			problem = "another tab has the same key"
+			problem = "another " + strings.ToLower(what) + " has the same key"
 		}
 		if problem != "" {
-			name := "Tab " + strconv.Itoa(i+1)
+			name := what + " " + strconv.Itoa(i+1)
 			if key != "" {
 				name += ` "` + key + `"`
 			}
-			return &configError{message: name + ": " + problem, path: fmt.Sprintf("$.tabs[%d]", i), section: "tabs", field: "tabs", actual: key}
+			return &configError{message: name + ": " + problem, path: fmt.Sprintf("$.%s[%d]", section, i), section: section, field: section, actual: key}
 		}
 		keys = append(keys, key)
 	}
@@ -286,6 +289,24 @@ func (e *engine) tabCounts(ctx context.Context) (map[string]int64, error) {
 
 var tabOptions = []string{"label", "icon", "color", "where"}
 
+// splitOptions cuts key:option=value:option=value where an option begins, so
+// a value may have a ":" of its own.
+func splitOptions(line string, options []string) []string {
+	parts := []string{""}
+	for i, piece := range strings.Split(strings.TrimSpace(line), ":") {
+		name, _, given := strings.Cut(piece, "=")
+		switch {
+		case i == 0:
+			parts[0] = piece
+		case given && slices.Contains(options, name):
+			parts = append(parts, piece)
+		default:
+			parts[len(parts)-1] += ":" + piece
+		}
+	}
+	return parts
+}
+
 // parseTab reads a tab as --tab and a line of the editor write it:
 //
 //	late:label=Late:color=danger:where=due < {today};status IN open,partial
@@ -293,18 +314,7 @@ var tabOptions = []string{"label", "icon", "color", "where"}
 // What cannot be read stays as a filter without a field, for tabProblem to
 // refuse: never a tab with one condition less.
 func parseTab(line string) map[string]any {
-	parts := []string{""}
-	for i, piece := range strings.Split(strings.TrimSpace(line), ":") {
-		name, _, given := strings.Cut(piece, "=")
-		switch {
-		case i == 0:
-			parts[0] = piece
-		case given && slices.Contains(tabOptions, name):
-			parts = append(parts, piece)
-		default:
-			parts[len(parts)-1] += ":" + piece
-		}
-	}
+	parts := splitOptions(line, tabOptions)
 	key := strings.TrimSpace(parts[0])
 	tab := map[string]any{"key": key, "label": titleCase(strings.NewReplacer("_", " ", "-", " ").Replace(key)), "filters": []any{}}
 	for _, part := range parts[1:] {

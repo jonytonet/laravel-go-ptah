@@ -135,13 +135,17 @@ func showConfigTables(c *console.Console, config map[string]any, table string) {
 		return []string{strings.ToUpper(text("left", j["type"])), text("", j["table"]), text("", j["first"]) + " = " + text("", j["second"]), selected, yes(false, j["distinct"])}
 	}))
 
-	if text := tabsText(config["tabs"]); text != "" {
-		lines := strings.Split(text, "\n")
+	for _, x := range []struct{ title, column, text string }{
+		{"TABS", "Tab", tabsText(config["tabs"])}, {"CHARTS", "Chart", chartsText(config["charts"])},
+	} {
+		if x.text == "" {
+			continue
+		}
 		var rows [][]string
-		for _, line := range lines {
+		for line := range strings.SplitSeq(x.text, "\n") {
 			rows = append(rows, []string{line})
 		}
-		section("TABS", []string{"Tab"}, rows)
+		section(x.title, []string{x.column}, rows)
 	}
 
 	var gates [][]string
