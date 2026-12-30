@@ -229,6 +229,8 @@ widgets, and record listeners in one line. The contract is experimental: a minor
 ptah.New().Plugins(br.New())
 ```
 
+After `ptah:install`, that is `Package` in `screens/screens.go`: add `.Plugins(...)` there, not in `bootstrap/app.go`.
+
 ### `plugins/br`: Brazilian fields
 
 | `colsTipo` | Accepts | Stores | Fills |

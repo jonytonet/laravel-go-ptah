@@ -8,6 +8,10 @@ API; a patch release only fixes.
 
 ## [Unreleased]
 
+### Documentation
+
+- Where to add a plugin after `ptah:install`: `Package` in `screens/screens.go`.
+
 ## [0.6.0] - 2026-12-29
 
 ### Added
