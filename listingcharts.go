@@ -45,6 +45,7 @@ var (
 	chartColors     = []string{"primary", "success", "danger", "warn"}
 	// chartOptions are the options of a line, in the order it writes them.
 	chartOptions = []string{"type", "label", "aggregate", "field", "format", "date_field", "group", "days", "group_by", "limit", "color", "labels"}
+	moment       = regexp.MustCompile(`^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d)(:\d\d)(?:\.(\d+))?(?:Z|[+-]\d\d(?::?\d\d)?)?)?$`)
 	allDigits    = regexp.MustCompile(`^\d{1,9}$`)
 )
 
@@ -95,10 +96,10 @@ func chartProblem(item any) string {
 	}
 	for _, x := range []struct {
 		name string
-		most float64
+		most int
 	}{{"days", 366}, {"limit", 20}} {
-		if v := chart[x.name]; v != nil && (!isNumeric(v) || floatOf(v) < 1 || floatOf(v) > x.most) {
-			return x.name + " goes from 1 to " + scalarText(x.most)
+		if v := chart[x.name]; v != nil && (!isNumeric(v) || floatOf(v) < 1 || floatOf(v) > float64(x.most)) {
+			return x.name + " goes from 1 to " + strconv.Itoa(x.most)
 		}
 	}
 	switch chart["labels"].(type) {
@@ -376,7 +377,26 @@ func (c *listingChart) valueLabel(p *Ptah, value string) string {
 	if label, named := c.widget.Labels[raw]; named {
 		return label
 	}
-	return raw
+	_, label := momentOf(raw)
+	return label
+}
+
+// momentOf reads a date, or a date and time, as each database writes it: the
+// value a filter takes, and how a person reads it. Any other text is both.
+func momentOf(text string) (value, label string) {
+	m := moment.FindStringSubmatch(text)
+	if m == nil {
+		return text, text
+	}
+	label = m[3] + "/" + m[2] + "/" + m[1]
+	if m[4] == "" {
+		return text, label
+	}
+	value = m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + m[5]
+	if fraction := strings.TrimRight(m[6], "0"); fraction != "" {
+		value += "." + fraction
+	}
+	return value, label + " " + m[4]
 }
 
 func (e *engine) chartSchema() []any {

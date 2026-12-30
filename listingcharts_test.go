@@ -56,6 +56,8 @@ func TestListingCharts(t *testing.T) {
 		{"key": "paid", "type": "breakdown", "label": "Paid", "group_by": "paid", "labels": {"1": "Yes!"}},
 		{"key": "code", "type": "breakdown", "label": "Code", "group_by": "code"},
 		{"key": "document", "type": "breakdown", "label": "Document", "group_by": "customer.document"},
+		{"key": "at", "type": "breakdown", "label": "At", "group_by": "ordered_at", "limit": 1},
+		{"key": "on", "type": "breakdown", "label": "On", "group_by": "due", "limit": 1},
 		{"key": "secret", "type": "breakdown", "label": "Secret", "group_by": "secret"},
 		{"key": "missing", "type": "breakdown", "label": "Missing", "group_by": "nope"},
 		{"key": "items", "type": "breakdown", "label": "Items", "group_by": "items.qty"},
@@ -87,6 +89,9 @@ func TestListingCharts(t *testing.T) {
 	is("", "month", "11/2026=R$ 210,50>=2026-11-01 12/2026=R$ 99,90>=2026-12-01 total R$ 310,40")
 	is("", "week", "16/11=1>=2026-11-16 23/11=0>=2026-11-23 30/11=1>=2026-11-30 total 2")
 	is("", "cents", "Casa=R$ 1.500,00>=Casa Bravo 100%=R$ 200,00>=Bravo 100% Acme=R$ 110,40>=Acme total R$ 1.810,40")
+	is("", "at", "01/11/2026 10:00=1>=2026-11-01 10:00:00 Others=3> total 4")
+	is("", "on", "01/11/2026=1>=2026-11-01 Others=3> total 4")
+	list("?charts[at]==2026-11-20%2023:59:59", 2)
 	is("", "paid", "No=2>=0 Yes!=2>=1 total 4")
 	is("?search=first", "status", "Open=1>=open total 1")
 	is("?trashed=1", "status", "Open=1>=open total 1")

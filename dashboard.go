@@ -445,10 +445,10 @@ func (p *Ptah) breakdownOf(ctx context.Context, s *widgetSource, w *Widget) (obj
 		if row["g"] == false {
 			value = "0"
 		}
-		label := value
+		value, label := momentOf(value)
 		if label == "" {
 			label = p.t("dashboard_no_value")
-		} else if named, ok := w.Labels[label]; ok {
+		} else if named, ok := w.Labels[value]; ok {
 			label = named
 		}
 		n, amount := intValue(row["n"]), s.sumOf(row)
